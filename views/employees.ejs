@@ -221,6 +221,7 @@
     faceDescriptors = [];
     document.getElementById('facePreview').classList.add('hidden');
     document.getElementById('facePreview').src = '';
+    video.classList.remove('hidden');
     document.getElementById('faceGuide').classList.remove('hidden');
     faceProgress.style.width = '0%';
     document.querySelectorAll('.face-step').forEach((el) => el.classList.remove('done','active'));
@@ -340,8 +341,8 @@
       document.getElementById('facePreview').src = '';
       enrollmentRun++;
       stopCamera();
-      document.getElementById('faceVideo').classList.remove('hidden');
-      document.getElementById('faceGuide').classList.remove('hidden');
+      document.getElementById('faceVideo').classList.add('hidden');
+      document.getElementById('faceGuide').classList.add('hidden');
       document.getElementById('facePreview').classList.add('hidden');
       document.getElementById('faceProgress').style.width = '0%';
       document.getElementById('faceStatusBadge').textContent = 'OPTIONAL';
