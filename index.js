@@ -12,6 +12,11 @@ const faceMatchCache = new Map();
 const liveGoogleTokens = new Map();
 const workspaceCache = new Map();
 
+const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Asia/Karachi';
+function getAppDate(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE }).format(date);
+}
+
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -155,7 +160,7 @@ app.get('/', async (req, res, next) => {
   if (!req.isAuthenticated()) return res.redirect('/login');
   try {
     const { employees, attendanceEvents } = await getWorkspaceData(req);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getAppDate();
     const todayEvents = attendanceEvents.filter((row) => row[0] === today);
     const latestByEmployee = new Map();
     for (const row of attendanceEvents) {
@@ -163,13 +168,11 @@ app.get('/', async (req, res, next) => {
     }
     const checkedInToday = [...latestByEmployee.values()].filter((row) => row[0] === today && String(row[3] || '').trim().toLowerCase() === 'sign in').length;
     const weekly = Array.from({ length: 7 }, (_, index) => {
-      const day = new Date();
-      day.setUTCHours(0, 0, 0, 0);
-      day.setUTCDate(day.getUTCDate() - (6 - index));
-      const date = day.toISOString().slice(0, 10);
+      const day = new Date(Date.now() - (6 - index) * 86400000);
+      const date = getAppDate(day);
       return {
         date,
-        label: day.toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' }),
+        label: day.toLocaleDateString('en', { weekday: 'short', timeZone: APP_TIME_ZONE }),
         count: attendanceEvents.filter((row) => row[0] === date && String(row[3] || '').trim().toLowerCase() === 'sign in').length,
       };
     });
@@ -232,7 +235,7 @@ app.get('/attendance', async (req, res, next) => {
             item.totalMs += Math.max(0, time - new Date(current.in).getTime());
           }
         }
-        attendance = [...grouped.values()].map((item) => ({ ...item, sessionCount: item.sessions.length, firstIn: item.sessions[0]?.in || null, lastOut: item.sessions.filter((s) => s.out).at(-1)?.out || null, totalHours: (item.totalMs / 3600000).toFixed(2) })).reverse();
+        attendance = [...grouped.values()].map((item) => ({ ...item, sessionCount: item.sessions.length, firstIn: item.sessions[0]?.in || null, lastOut: item.sessions[item.sessions.length - 1]?.out || null, totalHours: (item.totalMs / 3600000).toFixed(2) })).reverse();
     res.render('attendance', { user: req.user, attendance });
   } catch (error) { next(error); }
 });
