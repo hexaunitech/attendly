@@ -42,15 +42,15 @@
     <section class="grid sm:grid-cols-3 gap-4 mb-6">
       <div class="bg-white border border-slate-200 rounded-2xl p-5">
         <p class="text-xs text-slate-500">Total employees</p>
-        <b class="text-2xl text-slate-800 block mt-2"><%= employees.length %></b>
+        <b id="totalEmployeeCount" class="text-2xl text-slate-800 block mt-2"><%= employees.length %></b>
       </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-5">
         <p class="text-xs text-slate-500">Face enrolled</p>
-        <b class="text-2xl text-emerald-600 block mt-2"><%= employees.filter(e => e.descriptor).length %></b>
+        <b id="faceEnrolledCount" class="text-2xl text-emerald-600 block mt-2"><%= employees.filter(e => e.descriptor).length %></b>
       </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-5">
         <p class="text-xs text-slate-500">Needs enrollment</p>
-        <b class="text-2xl text-amber-600 block mt-2"><%= employees.filter(e => !e.descriptor).length %></b>
+        <b id="needsEnrollmentCount" class="text-2xl text-amber-600 block mt-2"><%= employees.filter(e => !e.descriptor).length %></b>
       </div>
     </section>
 
@@ -197,6 +197,14 @@
   let faceDescriptors = [];
   let editingId = null;
   let enrollmentRun = 0;
+
+  function updateEmployeeStats() {
+    const employeeRows = [...document.querySelectorAll('#employeeRows tr[data-employee-id]')];
+    const enrolled = employeeRows.filter(row => row.children[3]?.textContent.toLowerCase().includes('enrolled')).length;
+    document.getElementById('totalEmployeeCount').textContent = employeeRows.length;
+    document.getElementById('faceEnrolledCount').textContent = enrolled;
+    document.getElementById('needsEnrollmentCount').textContent = employeeRows.length - enrolled;
+  }
 
   function setFaceStatus(message, badge, color = 'amber') {
     cameraMessage.textContent = message;
@@ -365,6 +373,7 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Delete failed');
       b.closest('tr').remove();
+      updateEmployeeStats();
     } catch (err) {
       alert(err.message);
     } finally {
@@ -424,7 +433,9 @@
             img.src = result.imageUrl;
           }
           // Update face status cell
-          row.children[3].innerHTML = '<span class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Enrolled</span>';
+          row.children[3].innerHTML = result.faceEnrolled
+            ? '<span class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Enrolled</span>'
+            : '<span class="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">Needs face</span>';
         }
       } else {
         // Prepend new row
@@ -451,6 +462,7 @@
         document.getElementById('employeeRows').prepend(tr);
       }
 
+      updateEmployeeStats();
       await closeModal();
       e.target.reset();
       faceImage = '';
