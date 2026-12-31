@@ -1,75 +1,93 @@
-// public/js/face.js
-// Loads face-api.js models and exposes helpers for descriptor generation + matching
-(async function () {
-    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
-    let modelsLoaded = false;
+// Attendly face recognition helpers.
+(function () {
+  const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
+  let modelsPromise = null;
 
-    async function loadModels() {
-        if (modelsLoaded) return;
-
-        // ✅ Ye 2 lines add karo — backend initialize karo pehle
-        await faceapi.tf.setBackend('webgl');  // ya 'wasm' agar WebGL fail ho
+  async function loadModels() {
+    if (modelsPromise) return modelsPromise;
+    modelsPromise = (async () => {
+      try {
+        try { await faceapi.tf.setBackend('webgl'); } catch (_) { await faceapi.tf.setBackend('cpu'); }
         await faceapi.tf.ready();
-
         await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-            faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-            faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
         ]);
-        modelsLoaded = true;
-    }
+      } catch (error) {
+        modelsPromise = null;
+        throw new Error('Face recognition could not load. Check your connection and refresh the page.');
+      }
+    })();
+    return modelsPromise;
+  }
 
-    // Returns { descriptor: number[128], box } or throws if no face found
-    async function getDescriptorFromVideo(videoEl) {
-        await loadModels();
-        const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
-        const result = await faceapi
-            .detectSingleFace(videoEl, options)
-            .withFaceLandmarks()
-            .withFaceDescriptor();
-        if (!result) throw new Error('No face detected. Center the face, improve lighting, and try again.');
-        return { descriptor: Array.from(result.descriptor), box: result.detection.box };
+  async function getFaceSampleFromVideo(videoEl) {
+    await loadModels();
+    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) {
+      throw new Error('Camera is still starting. Please wait a moment.');
     }
+    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.55 });
+    const result = await faceapi.detectSingleFace(videoEl, options).withFaceLandmarks().withFaceDescriptor();
+    if (!result) throw new Error('Face not detected. Look at the camera and improve the lighting.');
+    const box = result.detection.box;
+    const areaRatio = (box.width * box.height) / (videoEl.videoWidth * videoEl.videoHeight);
+    if (areaRatio < 0.045) throw new Error('Move a little closer to the camera.');
+    if (areaRatio > 0.72) throw new Error('Move a little farther from the camera.');
+    const landmarks = result.landmarks;
+    const leftEye = landmarks.getLeftEye();
+    const rightEye = landmarks.getRightEye();
+    const nose = landmarks.getNose();
+    const eyeCenter = (leftEye.reduce((s, p) => s + p.x, 0) / leftEye.length +
+      rightEye.reduce((s, p) => s + p.x, 0) / rightEye.length) / 2;
+    const eyeSpan = Math.max(1, Math.abs(
+      rightEye.reduce((s, p) => s + p.x, 0) / rightEye.length -
+      leftEye.reduce((s, p) => s + p.x, 0) / leftEye.length
+    ));
+    const noseCenter = nose.reduce((s, p) => s + p.x, 0) / nose.length;
+    const yaw = (noseCenter - eyeCenter) / eyeSpan;
+    return {
+      descriptor: Array.from(result.descriptor),
+      box,
+      score: result.detection.score,
+      areaRatio,
+      yaw,
+      pose: yaw > 0.12 ? 'left' : yaw < -0.12 ? 'right' : 'center'
+    };
+  }
 
-    // Returns { descriptor: number[128] } from an image/canvas element
-    async function getDescriptorFromImage(imgEl) {
-        await loadModels();
-        const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
-        const result = await faceapi
-            .detectSingleFace(imgEl, options)
-            .withFaceLandmarks()
-            .withFaceDescriptor();
-        if (!result) throw new Error('No face detected in captured photo.');
-        return { descriptor: Array.from(result.descriptor) };
+  async function getDescriptorFromVideo(videoEl) {
+    const sample = await getFaceSampleFromVideo(videoEl);
+    return { descriptor: sample.descriptor, box: sample.box };
+  }
+
+  async function getDescriptorFromImage(imgEl) {
+    await loadModels();
+    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.55 });
+    const result = await faceapi.detectSingleFace(imgEl, options).withFaceLandmarks().withFaceDescriptor();
+    if (!result) throw new Error('No face detected in captured photo.');
+    return { descriptor: Array.from(result.descriptor) };
+  }
+
+  function distance(a, b) {
+    if (!a || !b || a.length !== b.length) return Infinity;
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; sum += d * d; }
+    return Math.sqrt(sum);
+  }
+
+  function findBestMatch(descriptor, employees, threshold = 0.6) {
+    let best = null, bestDist = Infinity;
+    for (const emp of employees) {
+      const samples = Array.isArray(emp.descriptors?.[0]) ? emp.descriptors : [emp.descriptor];
+      for (const sample of samples) {
+        const d = distance(descriptor, sample);
+        if (d < bestDist) { bestDist = d; best = emp; }
+      }
     }
+    if (!best || bestDist > threshold) return { match: null, distance: bestDist, confidence: 0 };
+    return { match: best, distance: bestDist, confidence: Math.max(0, Math.min(1, 1 - bestDist / threshold)) };
+  }
 
-    // Euclidean distance between two 128-d descriptors (lower = more similar; ~0.6 is typical threshold)
-    function distance(a, b) {
-        if (!a || !b || a.length !== b.length) return Infinity;
-        let sum = 0;
-        for (let i = 0; i < a.length; i++) {
-            const d = a[i] - b[i];
-            sum += d * d;
-        }
-        return Math.sqrt(sum);
-    }
-
-    // Find best match among employees [{employeeId, name, descriptor}]
-    // Returns { match, distance, confidence } or { match: null }
-    function findBestMatch(descriptor, employees, threshold = 0.6) {
-        let best = null;
-        let bestDist = Infinity;
-        for (const emp of employees) {
-            const d = distance(descriptor, emp.descriptor);
-            if (d < bestDist) {
-                bestDist = d;
-                best = emp;
-            }
-        }
-        if (!best || bestDist > threshold) return { match: null, distance: bestDist, confidence: 0 };
-        const confidence = Math.max(0, Math.min(1, 1 - bestDist / threshold));
-        return { match: best, distance: bestDist, confidence };
-    }
-
-    window.AttendlyFace = { loadModels, getDescriptorFromVideo, getDescriptorFromImage, distance, findBestMatch };
+  window.AttendlyFace = { loadModels, getFaceSampleFromVideo, getDescriptorFromVideo, getDescriptorFromImage, distance, findBestMatch };
 })();
