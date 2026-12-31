@@ -14,6 +14,8 @@
     h1,h2,.brand{font-family:Manrope,sans-serif}
     .sidebar{background:linear-gradient(180deg,#fff 0%,#fbfdff 100%);overflow-y:auto}
     .brand-badge,.btn-primary{background:linear-gradient(135deg,#2563eb,#4f46e5)}
+    .face-step{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #e2e8f0;background:#fff;color:#94a3b8;border-radius:10px;padding:8px 4px;font-size:10px}.face-step span{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#f1f5f9;font-size:9px;font-weight:800}.face-step b{font-weight:700}.face-step.active{border-color:#818cf8;background:#eef2ff;color:#4338ca}.face-step.done{border-color:#a7f3d0;background:#ecfdf5;color:#047857}.face-step.done span{background:#10b981;color:white}
+
     .nav-active{background:linear-gradient(90deg,rgba(37,99,235,.10),rgba(79,70,229,.06));color:#1e3a8a}
     @media(max-width:1024px){#sidebar{transform:translateX(-100%);position:fixed;z-index:50;transition:transform .25s}#sidebar.open{transform:translateX(0)}}
   </style>
@@ -132,16 +134,28 @@
       <input name="email" required type="email" placeholder="Email address" class="w-full rounded-lg border p-3 text-sm">
       <input name="department" required placeholder="Department" class="w-full rounded-lg border p-3 text-sm">
 
-      <div class="rounded-xl bg-slate-50 p-3">
-        <video id="faceVideo" autoplay muted playsinline class="hidden w-full max-h-56 rounded-lg bg-slate-900 object-cover"></video>
-        <img id="facePreview" class="hidden w-full max-h-56 rounded-lg object-cover">
-        <canvas id="faceCanvas" class="hidden"></canvas>
-        <div class="flex gap-2 mt-2">
-          <button id="startCamera" type="button" class="px-3 py-2 rounded-lg border text-xs font-semibold">Start camera</button>
-          <button id="captureFace" type="button" disabled class="btn-primary text-white px-3 py-2 rounded-lg text-xs font-semibold">Capture face</button>
+      <section class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-slate-50 to-indigo-50/70 p-4">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div><p class="text-sm font-bold text-slate-800">Face enrollment</p><p class="text-xs text-slate-500 mt-0.5">Automatic guided capture · 3 angles</p></div>
+          <span id="faceStatusBadge" class="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1 text-[10px] font-bold">NOT STARTED</span>
         </div>
-        <p id="cameraMessage" class="text-xs text-slate-500 mt-2">Camera access is required to enroll a face. Liveness detection is not enabled — a static photo is not treated as proof of a live person.</p>
-      </div>
+        <div class="relative overflow-hidden rounded-xl bg-slate-950 aspect-[16/10] max-h-64">
+          <video id="faceVideo" autoplay muted playsinline class="w-full h-full object-cover scale-x-[-1]"></video>
+          <img id="facePreview" class="hidden absolute inset-0 w-full h-full object-cover">
+          <div id="faceGuide" class="pointer-events-none absolute inset-[13%] rounded-[42%] border-2 border-dashed border-white/80 shadow-[0_0_0_999px_rgba(15,23,42,.18)]"></div>
+          <div class="absolute top-3 left-3 rounded-full bg-slate-950/60 text-white text-[10px] px-2.5 py-1"><i class="fa-solid fa-camera mr-1.5"></i> Live camera</div>
+          <canvas id="faceCanvas" class="hidden"></canvas>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3" id="faceSteps">
+          <div data-face-step="center" class="face-step active"><span>1</span><b>Center</b></div>
+          <div data-face-step="left" class="face-step"><span>2</span><b>Left</b></div>
+          <div data-face-step="right" class="face-step"><span>3</span><b>Right</b></div>
+        </div>
+        <div class="h-1.5 rounded-full bg-slate-200 overflow-hidden mt-3"><div id="faceProgress" class="h-full w-0 bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-300"></div></div>
+        <p id="cameraMessage" role="status" aria-live="polite" class="text-xs text-slate-600 mt-3 min-h-8">Camera will start automatically. Keep your face inside the guide.</p>
+        <button id="retakeFace" type="button" class="hidden mt-2 text-xs font-semibold text-indigo-700 hover:text-indigo-900"><i class="fa-solid fa-rotate-right mr-1"></i> Retake face scan</button>
+        <p class="text-[10px] leading-relaxed text-slate-400 mt-2">The guided movement captures multiple face samples for more reliable matching. It is not a certified liveness or anti-spoofing check.</p>
+      </section>
 
       <p id="formError" class="text-sm text-rose-600"></p>
 
@@ -170,82 +184,145 @@
     });
   });
 
-  // ----- State -----
+  // ----- Face enrollment state -----
   const modal = document.getElementById('employeeModal');
   const video = document.getElementById('faceVideo');
   const canvas = document.getElementById('faceCanvas');
+  const cameraMessage = document.getElementById('cameraMessage');
+  const faceProgress = document.getElementById('faceProgress');
+  const faceStatusBadge = document.getElementById('faceStatusBadge');
   let camera = null;
   let faceImage = '';
-  let faceDescriptor = null;
+  let faceDescriptors = [];
   let editingId = null;
+  let enrollmentRun = 0;
 
-  // ----- Open / close modal -----
-  document.getElementById('openAdd').onclick = () => {
-    editingId = null;
+  function setFaceStatus(message, badge, color = 'amber') {
+    cameraMessage.textContent = message;
+    faceStatusBadge.textContent = badge;
+    faceStatusBadge.className = 'rounded-full px-2.5 py-1 text-[10px] font-bold ' +
+      (color === 'green' ? 'bg-emerald-50 text-emerald-700' : color === 'blue' ? 'bg-blue-50 text-blue-700' : color === 'red' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700');
+  }
+  function setFaceStep(step) {
+    document.querySelectorAll('.face-step').forEach((el) => {
+      el.classList.toggle('active', el.dataset.faceStep === step);
+      el.classList.toggle('done', ['center','left','right'].indexOf(el.dataset.faceStep) < ['center','left','right'].indexOf(step));
+    });
+  }
+  function stopCamera() {
+    if (camera) camera.getTracks().forEach((track) => track.stop());
+    camera = null;
+    video.srcObject = null;
+  }
+  function resetFaceCapture() {
+    enrollmentRun++;
     faceImage = '';
-    faceDescriptor = null;
-    document.getElementById('employeeForm').reset();
-    document.getElementById('formError').textContent = '';
+    faceDescriptors = [];
     document.getElementById('facePreview').classList.add('hidden');
     document.getElementById('facePreview').src = '';
-    document.getElementById('faceVideo').classList.add('hidden');
-    document.getElementById('captureFace').disabled = true;
-    document.getElementById('cameraMessage').textContent = 'Camera access is required to enroll a face. Liveness detection is not enabled — a static photo is not treated as proof of a live person.';
+    document.getElementById('faceGuide').classList.remove('hidden');
+    faceProgress.style.width = '0%';
+    document.querySelectorAll('.face-step').forEach((el) => el.classList.remove('done','active'));
+    setFaceStep('center');
+    document.getElementById('retakeFace').classList.add('hidden');
+  }
+
+  async function startFaceEnrollment() {
+    const runId = ++enrollmentRun;
+    resetFaceCapture();
+    const currentRun = enrollmentRun;
+    try {
+      setFaceStatus('Preparing face recognition…', 'LOADING', 'blue');
+      await AttendlyFace.loadModels();
+      if (currentRun !== enrollmentRun) return;
+      setFaceStatus('Requesting camera permission…', 'CAMERA', 'blue');
+      camera = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      if (currentRun !== enrollmentRun) { camera.getTracks().forEach((track) => track.stop()); return; }
+      video.srcObject = camera;
+      await video.play();
+      const sequence = [
+        { pose: 'center', label: 'Look straight into the camera' },
+        { pose: 'left', label: 'Slowly turn your face slightly to your left' },
+        { pose: 'right', label: 'Now slowly turn your face slightly to your right' }
+      ];
+      for (let index = 0; index < sequence.length; index++) {
+        const step = sequence[index];
+        setFaceStep(step.pose);
+        setFaceStatus(step.label, (index + 1) + ' OF 3', 'blue');
+        let stable = 0, sample = null;
+        const deadline = Date.now() + 18000;
+        while (Date.now() < deadline && stable < 3) {
+          if (currentRun !== enrollmentRun) return;
+          try {
+            const candidate = await AttendlyFace.getFaceSampleFromVideo(video);
+            const poseOkay = candidate.pose === step.pose;
+            const qualityOkay = candidate.score >= 0.62;
+            if (poseOkay && qualityOkay) {
+              stable++;
+              sample = candidate;
+            } else {
+              stable = 0;
+              if (!qualityOkay) setFaceStatus('Improve lighting and keep your face clearly visible.', (index + 1) + ' OF 3');
+              else setFaceStatus(step.label, (index + 1) + ' OF 3', 'blue');
+            }
+          } catch (error) {
+            stable = 0;
+            setFaceStatus(error.message, (index + 1) + ' OF 3');
+          }
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+        if (stable < 3 || !sample) throw new Error('Could not capture the ' + step.pose + ' angle. Please try again in better lighting.');
+        faceDescriptors.push(sample.descriptor);
+        faceProgress.style.width = ((index + 1) / 3 * 100) + '%';
+        if (step.pose === 'center') {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext('2d').drawImage(video, 0, 0);
+          faceImage = canvas.toDataURL('image/jpeg', 0.88);
+        }
+        document.querySelector('[data-face-step="' + step.pose + '"]').classList.add('done');
+      }
+      if (currentRun !== enrollmentRun) return;
+      document.getElementById('facePreview').src = faceImage;
+      document.getElementById('facePreview').classList.remove('hidden');
+      document.getElementById('faceGuide').classList.add('hidden');
+      setFaceStatus('Face profile captured successfully. You can save this employee.', 'ENROLLED', 'green');
+      document.getElementById('retakeFace').classList.remove('hidden');
+      stopCamera();
+    } catch (error) {
+      if (currentRun !== enrollmentRun) return;
+      stopCamera();
+      faceImage = '';
+      faceDescriptors = [];
+      faceProgress.style.width = '0%';
+      setFaceStatus(error.message || 'Face enrollment failed. Please retry.', 'RETRY', 'red');
+      document.getElementById('retakeFace').classList.remove('hidden');
+    }
+  }
+
+  document.getElementById('openAdd').onclick = () => {
+    editingId = null;
+    document.getElementById('employeeForm').reset();
+    document.getElementById('formError').textContent = '';
     modal.querySelector('h2').textContent = 'Add employee';
     document.getElementById('saveEmployee').textContent = 'Save employee';
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    startFaceEnrollment();
   };
 
   async function closeModal() {
-    if (camera) camera.getTracks().forEach((t) => t.stop());
-    camera = null;
-    video.srcObject = null;
+    enrollmentRun++;
+    stopCamera();
     modal.classList.add('hidden');
     modal.classList.remove('flex');
   }
   document.getElementById('closeModal').onclick = closeModal;
   document.getElementById('cancelModal').onclick = closeModal;
-
-  // ----- Camera -----
-  document.getElementById('startCamera').onclick = async () => {
-    try {
-      camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-      video.srcObject = camera;
-      video.classList.remove('hidden');
-      document.getElementById('facePreview').classList.add('hidden');
-      document.getElementById('captureFace').disabled = false;
-      document.getElementById('cameraMessage').textContent = 'Center the employee face, then capture.';
-    } catch (e) {
-      document.getElementById('cameraMessage').textContent = 'Camera unavailable: ' + e.message;
-    }
-  };
-
-  // ----- Capture + descriptor -----
-  document.getElementById('captureFace').onclick = async () => {
-    const msg = document.getElementById('cameraMessage');
-    const btn = document.getElementById('captureFace');
-    btn.disabled = true;
-    try {
-      msg.textContent = 'Detecting face…';
-      const { descriptor } = await AttendlyFace.getDescriptorFromVideo(video);
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext('2d').drawImage(video, 0, 0);
-      faceImage = canvas.toDataURL('image/jpeg', 0.86);
-      faceDescriptor = descriptor;
-
-      const preview = document.getElementById('facePreview');
-      preview.src = faceImage;
-      preview.classList.remove('hidden');
-      video.classList.add('hidden');
-      msg.textContent = 'Face captured. Descriptor ready.';
-    } catch (err) {
-      msg.textContent = err.message;
-    } finally {
-      btn.disabled = false;
-    }
-  };
+  document.getElementById('retakeFace').onclick = startFaceEnrollment;
 
   // ----- Row actions (edit / delete) -----
   document.getElementById('employeeRows').addEventListener('click', async (e) => {
@@ -253,7 +330,7 @@
     if (edit) {
       editingId = edit.dataset.edit;
       faceImage = '';
-      faceDescriptor = null;
+      faceDescriptors = [];
       document.querySelector('#employeeForm [name=name]').value = edit.dataset.name;
       document.querySelector('#employeeForm [name=email]').value = edit.dataset.email;
       document.querySelector('#employeeForm [name=department]').value = edit.dataset.department;
@@ -296,8 +373,8 @@
       error.textContent = 'Capture a face photo before saving.';
       return;
     }
-    if (!editingId && !faceDescriptor) {
-      error.textContent = 'Face descriptor was not generated. Capture the face again.';
+    if (!editingId && faceDescriptors.length !== 3) {
+      error.textContent = 'Complete the automatic 3-angle face scan before saving.';
       return;
     }
 
@@ -307,8 +384,7 @@
 
     try {
       const data = Object.fromEntries(new FormData(e.target));
-      const payload = { ...data, faceImage };
-      if (faceDescriptor) payload.faceDescriptor = faceDescriptor;
+      const payload = { ...data, faceImage, faceDescriptors };
 
       const r = await fetch(
         editingId ? '/api/employees/' + encodeURIComponent(editingId) : '/api/employees',
@@ -369,7 +445,7 @@
       await closeModal();
       e.target.reset();
       faceImage = '';
-      faceDescriptor = null;
+      faceDescriptors = [];
     } catch (err) {
       error.textContent = err.message;
     } finally {
