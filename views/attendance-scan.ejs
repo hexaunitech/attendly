@@ -406,45 +406,82 @@
       }
     }
 
-    /* Scan loop */
+    /* Guided scan: stable center, random head-turn prompt, then center match. */
+    async function waitForPose(target, label, timeoutMs = 10000, requiredFrames = 2) {
+      const deadline = Date.now() + timeoutMs;
+      let stableFrames = 0;
+      let latest = null;
+      while (Date.now() < deadline) {
+        if (video.readyState >= 2) {
+          try {
+            latest = await AttendlyFace.getFaceSampleFromVideo(video);
+            if (latest.pose === target && latest.score >= 0.62) {
+              stableFrames++;
+              if (stableFrames >= requiredFrames) return latest;
+            } else {
+              stableFrames = 0;
+            }
+          } catch (_) {
+            stableFrames = 0;
+          }
+        }
+        setState(label, 'ok');
+        await new Promise(resolve => setTimeout(resolve, 280));
+      }
+      throw new Error(target === 'center'
+        ? 'Keep your face centered and clearly visible, then try again.'
+        : 'Head movement was not detected. Please follow the on-screen direction and try again.');
+    }
+
     async function scan() {
-      if (working || Date.now() - lastMatchAt < 7000 || video.readyState < 2) return;
+      if (working || Date.now() - lastMatchAt < 6500 || video.readyState < 2) return;
       working = true;
       try {
         hideResult();
         setStep(2);
-        setState('Detecting face…'); setProgress(75);
+        setProgress(72);
+        await waitForPose('center', 'Look straight at the camera · hold still', 8000, 2);
 
-        const { descriptor } = await AttendlyFace.getDescriptorFromVideo(video);
+        const challenge = Math.random() < 0.5 ? 'left' : 'right';
+        const direction = challenge === 'left' ? 'slightly to your left' : 'slightly to your right';
+        setProgress(80);
+        await waitForPose(challenge, 'Quick security check · turn ' + direction, 9000, 2);
+
+        setProgress(88);
+        setState('Great · face centered again for identity matching', 'ok');
+        const centered = await waitForPose('center', 'Hold still · matching your face', 8000, 2);
 
         setStep(3);
-        setState('Face detected · Matching employee…'); setProgress(85);
+        setState('Face verified · matching employee profile…');
         const mr = await fetch('/api/attendance/match', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ descriptor })
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ descriptor: centered.descriptor })
         });
         const m = await mr.json();
-        if (!mr.ok) throw new Error(m.error || 'Match failed');
-
+        if (!mr.ok) throw new Error(m.error || 'Face matching failed');
         if (!m.match) {
-          setState('No match · Adjust lighting and try again', 'warn');
+          lastMatchAt = Date.now();
+          setState('No matching employee found · adjust lighting or re-enroll the face', 'warn');
           setProgress(0);
           setStep(1);
           return;
         }
 
-        lastMatchAt = Date.now();
-        setStep(4); setProgress(100);
-        showResult(m.match.name, 'Match complete', new Date().toISOString());
-        setState(m.match.name + ' matched · Attendance record is being saved.', 'ok');
+        setStep(4);
+        setProgress(96);
+        setState('Identity matched · saving attendance securely…', 'ok');
         const ar = await fetch('/api/attendance/mark', {
-          method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ employeeId: m.match.employeeId })
         });
         const saved = await ar.json();
-        if (!ar.ok) throw new Error(saved.error || 'Save failed');
+        if (!ar.ok) throw new Error(saved.error || 'Attendance could not be saved');
 
-        showResult(saved.name, saved.event, saved.matchedAt);
+        lastMatchAt = Date.now();
+        setProgress(100);
+        showResult(saved.name, saved.event.toLowerCase() === 'sign in' ? 'in' : 'out', saved.matchedAt);
         setState(saved.name + ' · ' + saved.event + ' recorded at ' + new Date(saved.matchedAt).toLocaleTimeString(), 'ok');
         showToast('Attendance recorded ✓');
 
@@ -455,15 +492,14 @@
           setState('Ready · Position your face inside the frame', 'ok');
         }, 3800);
       } catch (e) {
-        setState(e.message, 'err');
+        lastMatchAt = Date.now();
+        setState(e.message || 'Scan interrupted. Please try again.', 'warn');
         setProgress(0);
         setStep(1);
-        lastMatchAt = Date.now();
       } finally {
         working = false;
       }
     }
-
     start();
   </script>
 </body>
