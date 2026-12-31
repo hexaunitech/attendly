@@ -371,7 +371,7 @@ app.put('/api/employees/:employeeId', async (req, res) => {
     if (!update.ok) return res.status(500).json({ error: result.error?.message || 'Could not update employee.' });
 
     faceMatchCache.delete(String(req.user.id)); workspaceCache.delete(String(req.user.id));
-    res.json({ success: true, employeeId: req.params.employeeId, name, email, department, imageUrl: `/api/drive-image/${imageId}` });
+    res.json({ success: true, employeeId: req.params.employeeId, name, email, department, imageUrl: imageId ? `/api/drive-image/${imageId}` : null, faceEnrolled: Boolean(descriptor) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -417,7 +417,7 @@ app.post('/api/employees', async (req, res) => {
     const result = await append.json();
     if (!append.ok) throw new Error(result.error?.message || 'Could not add employee to the sheet.');
     faceMatchCache.delete(String(req.user.id)); workspaceCache.delete(String(req.user.id));
-    res.json({ employeeId, name, email, department, imageUrl: `/api/drive-image/${image.id}` });
+    res.json({ employeeId, name, email, department, imageUrl: `/api/drive-image/${image.id}`, faceEnrolled: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
