@@ -7,7 +7,9 @@
     if (modelsPromise) return modelsPromise;
     modelsPromise = (async () => {
       try {
-        try { await faceapi.tf.setBackend('webgl'); } catch (_) { await faceapi.tf.setBackend('cpu'); }
+        let backendReady = false;
+        try { backendReady = await faceapi.tf.setBackend('webgl'); } catch (_) { backendReady = false; }
+        if (!backendReady) await faceapi.tf.setBackend('cpu');
         await faceapi.tf.ready();
         await Promise.all([
           faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
