@@ -27,7 +27,7 @@
     .nav-active .nav-ic { color: #2563eb; }
 
     /* sparkline bars */
-    .spark i { display: block; flex: 1; border-radius: 3px; }
+    .spark { display: block; flex: 1 1 0%; min-width: 0; border-radius: 3px; }
 
     /* donut */
     .donut-ring {
@@ -70,16 +70,26 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    /* Keep dashboard content inside the available viewport */
+    main { width: auto; }
+    main > .p-5 { min-width: 0; }
+    #attendance, #employees { min-width: 0; }
+
     @media (max-width: 1024px) {
       #sidebar { transform: translateX(-100%); position: fixed; z-index: 50; transition: transform .25s ease; }
       #sidebar.open { transform: translateX(0); }
+    }
+    @media (max-width: 640px) {
+      main > .p-5 { padding: 1rem; }
+      #attendance, #employees { border-radius: 1rem; }
+      #attendance .flex.items-center.gap-5 { flex-wrap: wrap; gap: .75rem 1rem; }
     }
   </style>
 </head>
 <body class="antialiased text-slate-700">
 
-  <%- include("partials/sidebar") %>`r`n  <main class="lg:ml-64 min-h-screen flex flex-col">
-  <main class="lg:ml-64 min-h-screen flex flex-col">
+  <%- include("partials/sidebar") %>
+  <main class="lg:ml-64 min-h-screen min-w-0 flex flex-col">
 
     <%- include("partials/header", { pageTitle: "Overview" }) %>
     <div class="p-5 lg:p-8 flex-1">
