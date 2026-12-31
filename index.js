@@ -260,7 +260,7 @@ app.post('/api/attendance/mark', async (req, res) => {
       await fetch(`https://www.googleapis.com/drive/v3/files/${sheetId}?addParents=${folderId}&fields=id,parents`, { method: 'PATCH', headers });
       await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Attendance!A1:E1?valueInputOption=RAW`, { method: 'PUT', headers, body: JSON.stringify({ values: [['Date', 'Employee ID', 'Employee name', 'Status', 'Matched at']] }) });
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getAppDate();
     const rowsRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Attendance!A2:E`, { headers });
     const rows = (await rowsRes.json()).values || [];
     const previous = rows.filter((r) => r[0] === today && r[1] === employeeId).at(-1);
