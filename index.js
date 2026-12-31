@@ -377,8 +377,10 @@ app.put('/api/employees/:employeeId', async (req, res) => {
 app.post('/api/employees', async (req, res) => {
   if (!req.isAuthenticated()) return res.status(401).json({ error: 'Please sign in again.' });
   const { name, email, department, faceImage, faceDescriptor, faceDescriptors } = req.body;
-  if (!name || !email || !department || !faceImage?.startsWith('data:image/jpeg;base64,')) {
-    return res.status(400).json({ error: 'Name, email, department, and a captured face image are required.' });
+  const incomingSamples = Array.isArray(faceDescriptors) ? faceDescriptors : (Array.isArray(faceDescriptor) ? [faceDescriptor] : []);
+  const validFaceSamples = incomingSamples.filter((sample) => Array.isArray(sample) && sample.length === 128 && sample.every(Number.isFinite));
+  if (!name || !email || !department || !faceImage?.startsWith('data:image/jpeg;base64,') || !validFaceSamples.length) {
+    return res.status(400).json({ error: 'Name, email, department, and a valid completed face enrollment are required.' });
   }
   try {
     const token = await getLiveGoogleToken(req);
@@ -408,7 +410,7 @@ app.post('/api/employees', async (req, res) => {
     const body = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: image/jpeg\r\n\r\n`), imageBytes, Buffer.from(`\r\n--${boundary}--`)]);
     const image = await drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body });
     const employeeId = `EMP-${Date.now().toString().slice(-6)}`;
-    const append = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Employees!A:F:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[employeeId, name, email, department, image.id, (() => { const samples = Array.isArray(faceDescriptors) ? faceDescriptors : (Array.isArray(faceDescriptor) ? [faceDescriptor] : []); const valid = samples.filter((sample) => Array.isArray(sample) && sample.length === 128 && sample.every(Number.isFinite)); return valid.length ? JSON.stringify(valid) : ''; })()]] }) });
+    const append = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Employees!A:F:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[employeeId, name, email, department, image.id, JSON.stringify(validFaceSamples)]] }) });
     const result = await append.json();
     if (!append.ok) throw new Error(result.error?.message || 'Could not add employee to the sheet.');
     faceMatchCache.delete(String(req.user.id)); workspaceCache.delete(String(req.user.id));
