@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Face Check-in · Attendly</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html, body { height: 100%; }
+    html { -webkit-font-smoothing: antialiased; }
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      background:
+        radial-gradient(900px 500px at 80% 5%, rgba(99,102,241,0.30), transparent 60%),
+        radial-gradient(700px 500px at 10% 95%, rgba(16,185,129,0.16), transparent 60%),
+        linear-gradient(160deg, #0a1120 0%, #0f1830 46%, #0d1a34 100%);
+      color: #e5eaf3;
+    }
+    h1, h2, .brand { font-family: 'Manrope', sans-serif; }
+
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: 26px 26px;
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0.2));
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0.2));
+      pointer-events: none; z-index: 0;
+    }
+
+    .glass {
+      background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    /* ---------- CAMERA ---------- */
+    .scan-square {
+      width: min(42vh, 380px);
+      aspect-ratio: 1/1;
+      position: relative;
+      border-radius: 28px;
+      overflow: hidden;
+      background: #0b1220;
+      border: 1px solid rgba(255,255,255,0.10);
+      box-shadow:
+        0 40px 80px -30px rgba(0,0,0,0.7),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+      flex-shrink: 0;
+    }
+    .scan-square video {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+    }
+    .scan-square::after {
+      content: "";
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 46% 56% at 50% 48%, transparent 58%, rgba(6,12,24,0.72) 72%);
+      pointer-events: none; z-index: 1;
+    }
+    .face-guide {
+      position: absolute;
+      inset: 14% 18%;
+      border: 2px solid rgba(96,165,250,0.85);
+      border-radius: 50%;
+      box-shadow: 0 0 24px rgba(96,165,250,0.35), inset 0 0 24px rgba(96,165,250,0.12);
+      pointer-events: none; z-index: 2;
+      transition: border-color .3s ease, box-shadow .3s ease;
+    }
+    .scan-square.success .face-guide {
+      border-color: rgba(52,211,153,0.95);
+      box-shadow: 0 0 28px rgba(52,211,153,0.45), inset 0 0 24px rgba(52,211,153,0.15);
+    }
+    .corner {
+      position: absolute;
+      width: 20px; height: 20px;
+      border-color: #60a5fa;
+      z-index: 3; pointer-events: none;
+      transition: border-color .3s ease;
+    }
+    .scan-square.success .corner { border-color: #34d399; }
+    .corner.tl { top: 14px; left: 14px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 8px; }
+    .corner.tr { top: 14px; right: 14px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 8px; }
+    .corner.bl { bottom: 14px; left: 14px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 8px; }
+    .corner.br { bottom: 14px; right: 14px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 8px; }
+
+    .sweep {
+      position: absolute;
+      left: 14%; right: 14%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #60a5fa, #60a5fa, transparent);
+      box-shadow: 0 0 16px rgba(96,165,250,0.9);
+      border-radius: 999px;
+      animation: sweep 2.4s cubic-bezier(0.45,0,0.55,1) infinite;
+      z-index: 4; pointer-events: none;
+    }
+    @keyframes sweep {
+      0% { top: 18%; opacity: 0; }
+      15% { opacity: 1; }
+      50% { top: 80%; opacity: 1; }
+      85% { opacity: 1; }
+      100% { top: 18%; opacity: 0; }
+    }
+
+    /* ---------- STEPS ---------- */
+    .step {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600;
+      color: #64748b;
+      transition: color .3s ease;
+    }
+    .step-dot {
+      width: 16px; height: 16px;
+      border-radius: 999px;
+      border: 1.5px solid currentColor;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 700;
+      transition: all .3s ease;
+      background: transparent;
+      color: inherit;
+    }
+    .step.active { color: #60a5fa; }
+    .step.active .step-dot { background: #60a5fa; border-color: #60a5fa; color: #0b1220; }
+    .step.done { color: #34d399; }
+    .step.done .step-dot { background: #34d399; border-color: #34d399; color: #0b1220; }
+
+    .step-sep {
+      width: 18px; height: 1px;
+      background: rgba(255,255,255,0.12);
+      margin: 0 2px;
+    }
+
+    /* ---------- STATUS ---------- */
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+      font-size: 12.5px; color: #cbd5e1;
+      backdrop-filter: blur(10px);
+      transition: all .25s ease;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 999px;
+      background: #60a5fa;
+      box-shadow: 0 0 10px rgba(96,165,250,0.9);
+      flex-shrink: 0;
+    }
+    .status-pill.ok   { border-color: rgba(16,185,129,0.4); color: #a7f3d0; }
+    .status-pill.ok   .status-dot { background: #34d399; box-shadow: 0 0 10px rgba(52,211,153,0.9); }
+    .status-pill.warn { border-color: rgba(245,158,11,0.4); color: #fde68a; }
+    .status-pill.warn .status-dot { background: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,0.9); }
+    .status-pill.err  { border-color: rgba(239,68,68,0.4); color: #fecaca; }
+    .status-pill.err  .status-dot { background: #f87171; box-shadow: 0 0 10px rgba(248,113,113,0.9); }
+
+    .progress-track {
+      width: 260px; max-width: 72vw; height: 5px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .progress-fill {
+      height: 100%; width: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #60a5fa, #818cf8);
+      transition: width .35s ease;
+      box-shadow: 0 0 12px rgba(96,165,250,0.6);
+    }
+
+    /* ---------- RESULT CARD ---------- */
+    .result-card {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      background: linear-gradient(180deg, rgba(11,18,32,0.92), rgba(11,18,32,0.96));
+      backdrop-filter: blur(8px);
+      border-radius: 28px;
+      padding: 22px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      animation: fadeIn .35s ease both;
+    }
+    .result-card.show { display: flex; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.98); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+    .result-check {
+      width: 56px; height: 56px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #10b981, #34d399);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 10px 30px -8px rgba(16,185,129,0.6);
+      margin-bottom: 12px;
+      animation: pop .45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    @keyframes pop {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    /* ---------- TOAST ---------- */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      background: linear-gradient(135deg, #0f172a, #334155);
+      color: #fff; padding: 12px 20px; border-radius: 999px;
+      font-size: .85rem; opacity: 0;
+      transition: all .28s cubic-bezier(0.16,1,0.3,1);
+      pointer-events: none; z-index: 100;
+      box-shadow: 0 20px 45px -12px rgba(0,0,0,.6);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sweep { animation: none; top: 50%; }
+      .result-card { animation: none; }
+      .result-check { animation: none; }
+    }
+    @media (max-height: 640px) {
+      .scan-square { width: min(36vh, 300px); }
+    }
+  </style>
+</head>
+<body class="relative">
+
+  <main class="relative z-10 h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <header class="glass flex items-center justify-between px-5 md:px-8 py-3 border-b border-white/10 shrink-0">
+      <a href="/attendance" class="inline-flex items-center gap-2 text-[13px] text-slate-300 hover:text-white transition-colors">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Attendance records
+      </a>
+      <div class="hidden sm:flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
+        <span class="w-7 h-7 rounded-lg flex items-center justify-center text-white text-sm font-extrabold" style="background: linear-gradient(135deg,#2563eb,#4f46e5);">a</span>
+        <span class="font-bold text-[13px] text-white">Attendly <span class="text-slate-400 font-medium">· Face check-in</span></span>
+      </div>
+      <form action="/logout" method="post">
+        <button class="inline-flex items-center gap-1.5 text-[13px] text-slate-300 hover:text-white transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>
+          </svg>
+          Sign out
+        </button>
+      </form>
+    </header>
+
+    <!-- MAIN -->
+    <section class="flex-1 flex flex-col items-center justify-center px-4 py-2 text-center min-h-0">
+
+      <!-- Eyebrow -->
+      <p class="inline-flex items-center gap-2 text-[10.5px] tracking-[0.18em] uppercase text-blue-300 bg-blue-400/10 border border-blue-400/20 rounded-full px-3 py-1 mb-2">
+        <span class="w-1.5 h-1.5 bg-blue-400 rounded-full"></span>
+        Automatic attendance
+      </p>
+
+      <!-- Heading -->
+      <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-white">Look at the camera</h1>
+      <p class="text-slate-400 mt-1 max-w-md text-[12.5px] leading-snug">
+        Your face is detected and matched automatically. First scan signs in; the next signs out.
+      </p>
+
+      <!-- Steps -->
+      <div class="flex items-center gap-1 mt-3" id="steps">
+        <div class="step active" data-step="1"><span class="step-dot">1</span>Camera</div>
+        <span class="step-sep"></span>
+        <div class="step" data-step="2"><span class="step-dot">2</span>Detect</div>
+        <span class="step-sep"></span>
+        <div class="step" data-step="3"><span class="step-dot">3</span>Match</div>
+        <span class="step-sep"></span>
+        <div class="step" data-step="4"><span class="step-dot">4</span>Done</div>
+      </div>
+
+      <!-- Camera -->
+      <div class="scan-square mt-3" id="scanBox">
+        <video id="scanVideo" autoplay muted playsinline></video>
+        <div class="face-guide"></div>
+        <span class="corner tl"></span>
+        <span class="corner tr"></span>
+        <span class="corner bl"></span>
+        <span class="corner br"></span>
+        <div class="sweep hidden" id="sweep"></div>
+
+        <!-- Result overlay -->
+        <div class="result-card" id="resultCard">
+          <div class="result-check">
+            <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 6L9 17l-5-5"/>
+            </svg>
+          </div>
+          <p class="text-[10.5px] tracking-[0.16em] uppercase text-emerald-300 font-semibold mb-1" id="resultEvent">Checked in</p>
+          <p class="text-xl font-extrabold text-white leading-tight" id="resultName">Employee Name</p>
+          <p class="text-[12px] text-slate-400 mt-1" id="resultMeta">Department · 09:42 AM</p>
+        </div>
+      </div>
+
+      <!-- Status + progress -->
+      <div id="scanState" class="status-pill mt-3" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="scanStateText">Loading face recognition…</span>
+      </div>
+      <div class="progress-track mt-2.5">
+        <div id="progress" class="progress-fill"></div>
+      </div>
+
+      <!-- Warning -->
+      <div class="glass rounded-xl px-3 py-2 mt-3 max-w-md flex items-center gap-2.5 text-left">
+        <span class="w-6 h-6 rounded-md bg-amber-400/15 text-amber-300 flex items-center justify-center shrink-0">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 9v4M12 17h.01"/>
+            <path d="M10.3 3.7L2.6 17a1.9 1.9 0 0 0 1.7 2.9h15.4a1.9 1.9 0 0 0 1.7-2.9L13.7 3.7a1.9 1.9 0 0 0-3.4 0z"/>
+          </svg>
+        </span>
+        <p class="text-[11px] text-slate-400 leading-snug">
+          Camera matching does not verify liveness and may be vulnerable to photo spoofing.
+        </p>
+      </div>
+
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.min.js"></script>
+  <script src="/js/face.js"></script>
+  <script>
+    const video      = document.getElementById('scanVideo');
+    const scanBox    = document.getElementById('scanBox');
+    const statePill  = document.getElementById('scanState');
+    const stateText  = document.getElementById('scanStateText');
+    const progress   = document.getElementById('progress');
+    const sweep      = document.getElementById('sweep');
+    const toast      = document.getElementById('toast');
+    const steps      = document.querySelectorAll('.step');
+    const resultCard = document.getElementById('resultCard');
+    const resultName = document.getElementById('resultName');
+    const resultMeta = document.getElementById('resultMeta');
+    const resultEvent = document.getElementById('resultEvent');
+
+    let stream = null, working = false, lastMatchAt = 0, scanTimer = null;
+
+    /* UI helpers */
+    function setState(text, variant = '') {
+      stateText.textContent = text;
+      statePill.classList.remove('ok', 'warn', 'err');
+      if (variant) statePill.classList.add(variant);
+    }
+    function setProgress(pct) { progress.style.width = pct + '%'; }
+    function setStep(active) {
+      steps.forEach(s => {
+        const n = +s.dataset.step;
+        s.classList.remove('active', 'done');
+        if (n < active) s.classList.add('done');
+        else if (n === active) s.classList.add('active');
+      });
+    }
+    function showResult(name, event, matchedAt) {
+      const t = new Date(matchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      resultName.textContent = name;
+      resultEvent.textContent = event === 'in' ? 'Checked in' : 'Checked out';
+      resultMeta.textContent = (event === 'in' ? 'Signed in' : 'Signed out') + ' · ' + t;
+      resultCard.classList.add('show');
+      scanBox.classList.add('success');
+    }
+    function hideResult() {
+      resultCard.classList.remove('show');
+      scanBox.classList.remove('success');
+    }
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    /* Start */
+    async function start() {
+      try {
+        setState('Loading face recognition models…'); setProgress(15); setStep(1);
+        await AttendlyFace.loadModels();
+
+        setState('Starting secure camera…'); setProgress(40); setStep(1);
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+
+        setProgress(65); setStep(1);
+        sweep.classList.remove('hidden');
+        setState('Ready · Position your face inside the frame', 'ok');
+
+        scanTimer = setInterval(scan, 1300);
+      } catch (e) {
+        setState('Unable to start scan: ' + e.message, 'err');
+        setProgress(0);
+      }
+    }
+
+    /* Scan loop */
+    async function scan() {
+      if (working || Date.now() - lastMatchAt < 7000 || video.readyState < 2) return;
+      working = true;
+      try {
+        hideResult();
+        setStep(2);
+        setState('Detecting face…'); setProgress(75);
+
+        const { descriptor } = await AttendlyFace.getDescriptorFromVideo(video);
+
+        setStep(3);
+        setState('Face detected · Matching employee…'); setProgress(85);
+        const mr = await fetch('/api/attendance/match', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ descriptor })
+        });
+        const m = await mr.json();
+        if (!mr.ok) throw new Error(m.error || 'Match failed');
+
+        if (!m.match) {
+          setState('No match · Adjust lighting and try again', 'warn');
+          setProgress(0);
+          setStep(1);
+          return;
+        }
+
+        lastMatchAt = Date.now();
+        setStep(4); setProgress(100);
+        showResult(m.match.name, 'Match complete', new Date().toISOString());
+        setState(m.match.name + ' matched · Attendance record is being saved.', 'ok');
+        const ar = await fetch('/api/attendance/mark', {
+          method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ employeeId: m.match.employeeId })
+        });
+        const saved = await ar.json();
+        if (!ar.ok) throw new Error(saved.error || 'Save failed');
+
+        showResult(saved.name, saved.event, saved.matchedAt);
+        setState(saved.name + ' · ' + saved.event + ' recorded at ' + new Date(saved.matchedAt).toLocaleTimeString(), 'ok');
+        showToast('Attendance recorded ✓');
+
+        setTimeout(() => {
+          hideResult();
+          setProgress(65);
+          setStep(1);
+          setState('Ready · Position your face inside the frame', 'ok');
+        }, 3800);
+      } catch (e) {
+        setState(e.message, 'err');
+        setProgress(0);
+        setStep(1);
+        lastMatchAt = Date.now();
+      } finally {
+        working = false;
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>

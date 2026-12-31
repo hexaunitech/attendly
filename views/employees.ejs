@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Employees · Attendly</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body{font-family:Inter,sans-serif;background:#f6f8fb}
+    h1,h2,.brand{font-family:Manrope,sans-serif}
+    .sidebar{background:linear-gradient(180deg,#fff 0%,#fbfdff 100%);overflow-y:auto}
+    .brand-badge,.btn-primary{background:linear-gradient(135deg,#2563eb,#4f46e5)}
+    .nav-active{background:linear-gradient(90deg,rgba(37,99,235,.10),rgba(79,70,229,.06));color:#1e3a8a}
+    @media(max-width:1024px){#sidebar{transform:translateX(-100%);position:fixed;z-index:50;transition:transform .25s}#sidebar.open{transform:translateX(0)}}
+  </style>
+</head>
+<body class="antialiased text-slate-700">
+
+<%- include("partials/sidebar") %>
+
+<main class="lg:ml-64 min-h-screen flex flex-col">
+  <%- include("partials/header", { pageTitle: "Employees" }) %>
+
+  <div class="p-5 lg:p-8 flex-1 max-w-7xl w-full mx-auto">
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-7">
+      <div>
+        <p class="text-[11px] font-semibold tracking-widest text-slate-400 mb-2">YOUR TEAM</p>
+        <h1 class="text-3xl font-extrabold text-slate-800">Employees</h1>
+        <p class="text-sm text-slate-500 mt-1">Manage employee profiles and face enrollment.</p>
+      </div>
+      <button id="openAdd" class="btn-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm">＋ Add employee</button>
+    </div>
+
+    <section class="grid sm:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5">
+        <p class="text-xs text-slate-500">Total employees</p>
+        <b class="text-2xl text-slate-800 block mt-2"><%= employees.length %></b>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-5">
+        <p class="text-xs text-slate-500">Face enrolled</p>
+        <b class="text-2xl text-emerald-600 block mt-2"><%= employees.filter(e => e.descriptor).length %></b>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-5">
+        <p class="text-xs text-slate-500">Needs enrollment</p>
+        <b class="text-2xl text-amber-600 block mt-2"><%= employees.filter(e => !e.descriptor).length %></b>
+      </div>
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between border-b border-slate-100">
+        <div>
+          <h2 class="font-bold text-slate-800">All employees</h2>
+          <p class="text-xs text-slate-400 mt-1">Employee profiles and face enrollment</p>
+        </div>
+        <input id="search" class="w-full sm:w-64 px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:border-blue-400" placeholder="Search employees...">
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left min-w-[680px]">
+          <thead class="bg-slate-50 text-[10px] tracking-wider text-slate-400">
+            <tr>
+              <th class="p-4">EMPLOYEE</th>
+              <th>DEPARTMENT</th>
+              <th>EMAIL</th>
+              <th>FACE PROFILE</th>
+              <th>STATUS</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="employeeRows" class="divide-y divide-slate-100">
+            <% if (employees.length) { employees.forEach(employee => { %>
+              <tr data-employee-id="<%= employee.id %>">
+                <td class="p-4">
+                  <div class="flex items-center gap-3">
+                    <% if (employee.imageUrl) { %>
+                      <img src="<%= employee.imageUrl.startsWith('http') ? '/api/drive-image/' + (employee.imageUrl.match(/[-\w]{25,}/)?.[0] || employee.imageUrl) : '/api/drive-image/' + employee.imageUrl %>" alt="" class="w-9 h-9 rounded-full object-cover">
+                    <% } else { %>
+                      <span class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold"><%= employee.name.slice(0,2).toUpperCase() %></span>
+                    <% } %>
+                    <div>
+                      <b class="block text-sm text-slate-700"><%= employee.name %></b>
+                      <small class="text-slate-400"><%= employee.id %></small>
+                    </div>
+                  </div>
+                </td>
+                <td class="text-sm"><%= employee.department %></td>
+                <td class="text-sm text-slate-500"><%= employee.email %></td>
+                <td>
+                  <% if (employee.descriptor) { %>
+                    <span class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Enrolled</span>
+                  <% } else { %>
+                    <span class="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">Needs face</span>
+                  <% } %>
+                </td>
+                <td class="text-xs text-emerald-700">Active</td>
+                <td class="whitespace-nowrap">
+                  <button type="button" data-edit="<%= employee.id %>" data-name="<%= employee.name %>" data-email="<%= employee.email %>" data-department="<%= employee.department %>" class="text-blue-600 text-xs font-semibold mr-3">Edit</button>
+                  <button type="button" data-delete="<%= employee.id %>" class="text-rose-600 text-xs font-semibold">Delete</button>
+                </td>
+              </tr>
+            <% }) } else { %>
+              <tr>
+                <td colspan="6" class="p-8 text-center text-sm text-slate-400">No employees saved yet. Use Add employee to create the first record.</td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <%- include("partials/footer") %>
+  </div>
+</main>
+
+<!-- Employee modal -->
+<div id="employeeModal" class="hidden fixed inset-0 z-[70] bg-slate-900/50 p-4 items-center justify-center">
+  <div class="bg-white w-full max-w-xl rounded-2xl p-6 shadow-xl max-h-[92vh] overflow-y-auto">
+    <div class="flex justify-between">
+      <div>
+        <h2 class="text-xl font-bold text-slate-800">Add employee</h2>
+        <p class="text-sm text-slate-500 mt-1">Enter details and capture a face photo.</p>
+      </div>
+      <button id="closeModal" type="button" class="text-2xl text-slate-400">×</button>
+    </div>
+
+    <form id="employeeForm" class="mt-5 space-y-3">
+      <input name="name" required placeholder="Full name" class="w-full rounded-lg border p-3 text-sm">
+      <input name="email" required type="email" placeholder="Email address" class="w-full rounded-lg border p-3 text-sm">
+      <input name="department" required placeholder="Department" class="w-full rounded-lg border p-3 text-sm">
+
+      <div class="rounded-xl bg-slate-50 p-3">
+        <video id="faceVideo" autoplay muted playsinline class="hidden w-full max-h-56 rounded-lg bg-slate-900 object-cover"></video>
+        <img id="facePreview" class="hidden w-full max-h-56 rounded-lg object-cover">
+        <canvas id="faceCanvas" class="hidden"></canvas>
+        <div class="flex gap-2 mt-2">
+          <button id="startCamera" type="button" class="px-3 py-2 rounded-lg border text-xs font-semibold">Start camera</button>
+          <button id="captureFace" type="button" disabled class="btn-primary text-white px-3 py-2 rounded-lg text-xs font-semibold">Capture face</button>
+        </div>
+        <p id="cameraMessage" class="text-xs text-slate-500 mt-2">Camera access is required to enroll a face. Liveness detection is not enabled — a static photo is not treated as proof of a live person.</p>
+      </div>
+
+      <p id="formError" class="text-sm text-rose-600"></p>
+
+      <div class="flex justify-end gap-2">
+        <button id="cancelModal" type="button" class="rounded-lg border px-4 py-2 text-sm">Cancel</button>
+        <button id="saveEmployee" class="btn-primary text-white rounded-lg px-4 py-2 text-sm font-semibold">Save employee</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Face API (client-side descriptor generation) -->
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.min.js"></script>
+<script src="/js/face.js"></script>
+
+<script>
+  // ----- UI helpers -----
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  document.getElementById('menuBtn')?.addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+
+  document.getElementById('search').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase();
+    document.querySelectorAll('#employeeRows tr').forEach((r) => {
+      r.hidden = !r.innerText.toLowerCase().includes(q);
+    });
+  });
+
+  // ----- State -----
+  const modal = document.getElementById('employeeModal');
+  const video = document.getElementById('faceVideo');
+  const canvas = document.getElementById('faceCanvas');
+  let camera = null;
+  let faceImage = '';
+  let faceDescriptor = null;
+  let editingId = null;
+
+  // ----- Open / close modal -----
+  document.getElementById('openAdd').onclick = () => {
+    editingId = null;
+    faceImage = '';
+    faceDescriptor = null;
+    document.getElementById('employeeForm').reset();
+    document.getElementById('formError').textContent = '';
+    document.getElementById('facePreview').classList.add('hidden');
+    document.getElementById('facePreview').src = '';
+    document.getElementById('faceVideo').classList.add('hidden');
+    document.getElementById('captureFace').disabled = true;
+    document.getElementById('cameraMessage').textContent = 'Camera access is required to enroll a face. Liveness detection is not enabled — a static photo is not treated as proof of a live person.';
+    modal.querySelector('h2').textContent = 'Add employee';
+    document.getElementById('saveEmployee').textContent = 'Save employee';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  };
+
+  async function closeModal() {
+    if (camera) camera.getTracks().forEach((t) => t.stop());
+    camera = null;
+    video.srcObject = null;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+  document.getElementById('closeModal').onclick = closeModal;
+  document.getElementById('cancelModal').onclick = closeModal;
+
+  // ----- Camera -----
+  document.getElementById('startCamera').onclick = async () => {
+    try {
+      camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      video.srcObject = camera;
+      video.classList.remove('hidden');
+      document.getElementById('facePreview').classList.add('hidden');
+      document.getElementById('captureFace').disabled = false;
+      document.getElementById('cameraMessage').textContent = 'Center the employee face, then capture.';
+    } catch (e) {
+      document.getElementById('cameraMessage').textContent = 'Camera unavailable: ' + e.message;
+    }
+  };
+
+  // ----- Capture + descriptor -----
+  document.getElementById('captureFace').onclick = async () => {
+    const msg = document.getElementById('cameraMessage');
+    const btn = document.getElementById('captureFace');
+    btn.disabled = true;
+    try {
+      msg.textContent = 'Detecting face…';
+      const { descriptor } = await AttendlyFace.getDescriptorFromVideo(video);
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      faceImage = canvas.toDataURL('image/jpeg', 0.86);
+      faceDescriptor = descriptor;
+
+      const preview = document.getElementById('facePreview');
+      preview.src = faceImage;
+      preview.classList.remove('hidden');
+      video.classList.add('hidden');
+      msg.textContent = 'Face captured. Descriptor ready.';
+    } catch (err) {
+      msg.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  // ----- Row actions (edit / delete) -----
+  document.getElementById('employeeRows').addEventListener('click', async (e) => {
+    const edit = e.target.closest('[data-edit]');
+    if (edit) {
+      editingId = edit.dataset.edit;
+      faceImage = '';
+      faceDescriptor = null;
+      document.querySelector('#employeeForm [name=name]').value = edit.dataset.name;
+      document.querySelector('#employeeForm [name=email]').value = edit.dataset.email;
+      document.querySelector('#employeeForm [name=department]').value = edit.dataset.department;
+      document.getElementById('formError').textContent = '';
+      document.getElementById('facePreview').classList.add('hidden');
+      document.getElementById('facePreview').src = '';
+      document.getElementById('faceVideo').classList.add('hidden');
+      document.getElementById('captureFace').disabled = true;
+      document.getElementById('cameraMessage').textContent = 'Optional: capture a new face photo to replace the old one.';
+      modal.querySelector('h2').textContent = 'Edit employee';
+      document.getElementById('saveEmployee').textContent = 'Save changes';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      return;
+    }
+
+    const b = e.target.closest('[data-delete]');
+    if (!b) return;
+    if (!confirm('Delete this employee and their Drive face image?')) return;
+    b.disabled = true;
+    try {
+      const r = await fetch('/api/employees/' + encodeURIComponent(b.dataset.delete), { method: 'DELETE' });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Delete failed');
+      b.closest('tr').remove();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      b.disabled = false;
+    }
+  });
+
+  // ----- Form submit -----
+  document.getElementById('employeeForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const error = document.getElementById('formError');
+    const button = document.getElementById('saveEmployee');
+
+    if (!editingId && !faceImage) {
+      error.textContent = 'Capture a face photo before saving.';
+      return;
+    }
+    if (!editingId && !faceDescriptor) {
+      error.textContent = 'Face descriptor was not generated. Capture the face again.';
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    error.textContent = '';
+
+    try {
+      const data = Object.fromEntries(new FormData(e.target));
+      const payload = { ...data, faceImage };
+      if (faceDescriptor) payload.faceDescriptor = faceDescriptor;
+
+      const r = await fetch(
+        editingId ? '/api/employees/' + encodeURIComponent(editingId) : '/api/employees',
+        {
+          method: editingId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await r.json();
+      if (!r.ok) throw new Error(result.error || 'Save failed');
+
+      if (editingId) {
+        // Update existing row in place
+        const row = document.querySelector(`#employeeRows tr[data-employee-id="${CSS.escape(editingId)}"]`);
+        if (row) {
+          row.children[0].querySelector('b').textContent = result.name;
+          row.children[1].textContent = result.department;
+          row.children[2].textContent = result.email;
+          if (result.imageUrl) {
+            let img = row.children[0].querySelector('img');
+            if (!img) {
+              const span = row.children[0].querySelector('span');
+              img = document.createElement('img');
+              img.className = 'w-9 h-9 rounded-full object-cover';
+              if (span) span.replaceWith(img);
+            }
+            img.src = result.imageUrl;
+          }
+          // Update face status cell
+          row.children[3].innerHTML = '<span class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Enrolled</span>';
+        }
+      } else {
+        // Prepend new row
+        const tr = document.createElement('tr');
+        tr.dataset.employeeId = result.employeeId;
+        tr.innerHTML = `
+          <td class="p-4">
+            <div class="flex items-center gap-3">
+              ${result.imageUrl ? `<img src="${esc(result.imageUrl)}" alt="" class="w-9 h-9 rounded-full object-cover">` : `<span class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">${esc(result.name.slice(0,2).toUpperCase())}</span>`}
+              <div>
+                <b class="block text-sm text-slate-700">${esc(result.name)}</b>
+                <small class="text-slate-400">${esc(result.employeeId)}</small>
+              </div>
+            </div>
+          </td>
+          <td class="text-sm">${esc(result.department)}</td>
+          <td class="text-sm text-slate-500">${esc(result.email)}</td>
+          <td><span class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Enrolled</span></td>
+          <td class="text-xs text-emerald-700">Active</td>
+          <td class="whitespace-nowrap">
+            <button type="button" data-edit="${esc(result.employeeId)}" data-name="${esc(result.name)}" data-email="${esc(result.email)}" data-department="${esc(result.department)}" class="text-blue-600 text-xs font-semibold mr-3">Edit</button>
+            <button type="button" data-delete="${esc(result.employeeId)}" class="text-rose-600 text-xs font-semibold">Delete</button>
+          </td>`;
+        document.getElementById('employeeRows').prepend(tr);
+      }
+
+      await closeModal();
+      e.target.reset();
+      faceImage = '';
+      faceDescriptor = null;
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = editingId ? 'Save changes' : 'Save employee';
+    }
+  };
+</script>
+</body>
+</html>
