@@ -306,7 +306,7 @@ app.delete('/api/employees/:employeeId', async (req, res) => {
 
 app.put('/api/employees/:employeeId', async (req, res) => {
   if (!req.isAuthenticated()) return res.status(401).json({ error: 'Please sign in again.' });
-  const { name, email, department, faceImage, faceDescriptor } = req.body;
+  const { name, email, department, faceImage, faceDescriptor, faceDescriptors } = req.body;
   if (!name || !email || !department) return res.status(400).json({ error: 'Name, email, and department are required.' });
   try {
     const token = await getLiveGoogleToken(req);
@@ -355,9 +355,9 @@ app.put('/api/employees/:employeeId', async (req, res) => {
           headers: { Authorization: `Bearer ${token}` },
         });
       }
-      if (Array.isArray(faceDescriptor) && faceDescriptor.length === 128) {
-        descriptor = JSON.stringify(faceDescriptor);
-      }
+      const samples = Array.isArray(faceDescriptors) ? faceDescriptors : (Array.isArray(faceDescriptor) ? [faceDescriptor] : []);
+      const validSamples = samples.filter((sample) => Array.isArray(sample) && sample.length === 128 && sample.every(Number.isFinite));
+      if (validSamples.length) descriptor = JSON.stringify(validSamples);
     }
 
     const update = await fetch(
@@ -376,7 +376,7 @@ app.put('/api/employees/:employeeId', async (req, res) => {
 
 app.post('/api/employees', async (req, res) => {
   if (!req.isAuthenticated()) return res.status(401).json({ error: 'Please sign in again.' });
-  const { name, email, department, faceImage, faceDescriptor } = req.body;
+  const { name, email, department, faceImage, faceDescriptor, faceDescriptors } = req.body;
   if (!name || !email || !department || !faceImage?.startsWith('data:image/jpeg;base64,')) {
     return res.status(400).json({ error: 'Name, email, department, and a captured face image are required.' });
   }
@@ -408,7 +408,7 @@ app.post('/api/employees', async (req, res) => {
     const body = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: image/jpeg\r\n\r\n`), imageBytes, Buffer.from(`\r\n--${boundary}--`)]);
     const image = await drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body });
     const employeeId = `EMP-${Date.now().toString().slice(-6)}`;
-    const append = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Employees!A:F:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[employeeId, name, email, department, image.id, faceDescriptor ? JSON.stringify(faceDescriptor) : '']] }) });
+    const append = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Employees!A:F:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[employeeId, name, email, department, image.id, (() => { const samples = Array.isArray(faceDescriptors) ? faceDescriptors : (Array.isArray(faceDescriptor) ? [faceDescriptor] : []); const valid = samples.filter((sample) => Array.isArray(sample) && sample.length === 128 && sample.every(Number.isFinite)); return valid.length ? JSON.stringify(valid) : ''; })()]] }) });
     const result = await append.json();
     if (!append.ok) throw new Error(result.error?.message || 'Could not add employee to the sheet.');
     faceMatchCache.delete(String(req.user.id)); workspaceCache.delete(String(req.user.id));
@@ -442,8 +442,9 @@ app.post('/api/attendance/match', async (req, res) => {
       if (values.error) throw new Error(values.error.message);
       employees = (values.values || []).map(([employeeId, name, email, department, imageId, descriptorJson]) => {
         let d = null; try { d = JSON.parse(descriptorJson); } catch (_) { }
-        return { employeeId, name, email, department, imageId, descriptor: d };
-      }).filter((e) => Array.isArray(e.descriptor) && e.descriptor.length === 128);
+        const descriptors = Array.isArray(d?.[0]) ? d : (Array.isArray(d) ? [d] : []);
+        return { employeeId, name, email, department, imageId, descriptors };
+      }).filter((e) => e.descriptors.length && e.descriptors.every((sample) => Array.isArray(sample) && sample.length === 128));
       faceMatchCache.set(String(req.user.id), { employees, time: Date.now() });
     }
 
@@ -452,13 +453,15 @@ app.post('/api/attendance/match', async (req, res) => {
     // Euclidean distance
     let best = null, bestDist = Infinity;
     for (const emp of employees) {
-      let sum = 0;
-      for (let i = 0; i < 128; i++) {
-        const diff = descriptor[i] - emp.descriptor[i];
-        sum += diff * diff;
+      for (const sample of emp.descriptors) {
+        let sum = 0;
+        for (let i = 0; i < 128; i++) {
+          const diff = descriptor[i] - sample[i];
+          sum += diff * diff;
+        }
+        const dist = Math.sqrt(sum);
+        if (dist < bestDist) { bestDist = dist; best = emp; }
       }
-      const dist = Math.sqrt(sum);
-      if (dist < bestDist) { bestDist = dist; best = emp; }
     }
 
     const t = Number(threshold);
