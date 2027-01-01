@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Add employee · Attendly</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/attendly-ui.css">
+  <style>
+    body{font-family:Inter,sans-serif;background:#f6f8fc}h1,h2,h3{font-family:Manrope,sans-serif}
+    .panel{background:#fff;border:1px solid #e7ecf4;border-radius:22px;box-shadow:0 12px 35px rgba(24,39,75,.045)}
+    .field{width:100%;height:48px;border:1px solid #e2e8f0;border-radius:12px;padding:0 14px;font-size:13px;color:#1e293b;outline:none;transition:.2s;background:#fff}
+    .field:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(99,102,241,.10)}
+    .field-label{display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:8px}
+    .btn-primary{background:linear-gradient(135deg,#2563eb,#4f46e5)}
+    .face-step{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #e2e8f0;background:#fff;color:#94a3b8;border-radius:12px;padding:11px 6px;font-size:11px}
+    .face-step span{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:#f1f5f9;font-size:10px;font-weight:800}
+    .face-step.active{border-color:#818cf8;background:#eef2ff;color:#4338ca}.face-step.done{border-color:#a7f3d0;background:#ecfdf5;color:#047857}.face-step.done span{background:#10b981;color:#fff}
+    .camera-frame{position:relative;overflow:hidden;border-radius:18px;background:#0f172a;aspect-ratio:4/3}
+    .camera-frame video,.camera-frame img{width:100%;height:100%;object-fit:cover}.camera-frame video{transform:scaleX(-1)}
+    .camera-guide{position:absolute;inset:12% 25%;border:2px dashed rgba(255,255,255,.9);border-radius:46%;box-shadow:0 0 0 999px rgba(15,23,42,.18);pointer-events:none}
+    @media(max-width:1024px){#sidebar{transform:translateX(-100%);position:fixed;z-index:50;transition:transform .25s}#sidebar.open{transform:translateX(0)}}
+  </style>
+</head>
+<body class="antialiased text-slate-700">
+  <%- include("partials/sidebar") %>
+  <main class="lg:ml-64 min-h-screen flex flex-col">
+    <%- include("partials/header",{pageTitle:"Add employee"}) %>
+    <div class="p-5 lg:p-8 max-w-7xl w-full mx-auto flex-1">
+      <div class="flex items-center gap-2 text-xs text-slate-400 mb-5"><a href="/employees" class="hover:text-indigo-600">Employees</a><i class="fa-solid fa-chevron-right text-[9px]"></i><span class="text-slate-600 font-semibold">Add employee</span></div>
+      <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-7">
+        <div><p class="text-[11px] tracking-[.16em] font-bold text-indigo-500 uppercase">People management</p><h1 class="text-3xl lg:text-4xl font-extrabold text-slate-900 mt-2">Add a team member</h1><p class="text-sm text-slate-500 mt-2 max-w-2xl">Create an employee profile and complete the guided face enrollment. Attendance recognition will use the captured face samples.</p></div>
+        <a href="/employees" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-800"><i class="fa-solid fa-arrow-left"></i> Back to employees</a>
+      </div>
+      <form id="employeeForm" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(380px,.92fr)] gap-5 items-start">
+        <section class="panel p-5 sm:p-7">
+          <div class="flex items-center gap-3 pb-5 border-b border-slate-100"><span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 grid place-items-center"><i class="fa-solid fa-id-card text-lg"></i></span><div><h2 class="font-extrabold text-slate-900 text-lg">Personal information</h2><p class="text-xs text-slate-400 mt-1">Basic employee details</p></div></div>
+          <div class="grid sm:grid-cols-2 gap-5 mt-6">
+            <label class="sm:col-span-2"><span class="field-label">Full name <span class="text-rose-500">*</span></span><input class="field" name="name" required maxlength="100" autocomplete="name" placeholder="e.g. Ayesha Khan"></label>
+            <label><span class="field-label">Work email <span class="text-rose-500">*</span></span><input class="field" name="email" type="email" required maxlength="160" autocomplete="email" placeholder="name@company.com"></label>
+            <label><span class="field-label">Department <span class="text-rose-500">*</span></span><input class="field" name="department" required maxlength="80" placeholder="e.g. Operations"></label>
+          </div>
+          <div class="mt-6 rounded-xl bg-slate-50 border border-slate-100 p-4 flex gap-3"><i class="fa-solid fa-circle-info text-indigo-500 mt-0.5"></i><p class="text-xs leading-relaxed text-slate-500">Employee ID is generated automatically when the profile is saved. Use a unique work email for each employee.</p></div>
+          <div class="mt-7 pt-5 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+            <a href="/employees" class="text-sm font-semibold text-slate-500 hover:text-slate-800 text-center py-3">Cancel</a>
+            <button id="saveEmployee" type="submit" class="btn-primary inline-flex justify-center items-center gap-2 rounded-xl px-6 py-3.5 text-white text-sm font-bold shadow-lg shadow-indigo-200 disabled:opacity-50"><i class="fa-solid fa-user-plus"></i> Save employee</button>
+          </div>
+          <p id="formError" role="alert" class="text-sm text-rose-600 mt-3"></p>
+        </section>
+        <section class="panel p-5 sm:p-6">
+          <div class="flex items-center justify-between gap-3 mb-5"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center"><i class="fa-solid fa-face-smile text-lg"></i></span><div><h2 class="font-extrabold text-slate-900 text-lg">Face enrollment</h2><p class="text-xs text-slate-400 mt-1">Automatic guided capture · 3 angles</p></div></div><span id="faceStatusBadge" class="rounded-full bg-amber-50 text-amber-700 px-3 py-1.5 text-[10px] font-extrabold tracking-wide">STARTING</span></div>
+          <div class="camera-frame"><video id="faceVideo" autoplay muted playsinline></video><img id="facePreview" class="hidden absolute inset-0" alt="Captured employee face"><div id="faceGuide" class="camera-guide"></div><span class="absolute top-3 left-3 rounded-full bg-slate-950/65 text-white text-[10px] px-3 py-1.5"><i class="fa-solid fa-circle text-[6px] text-emerald-400 mr-1.5"></i> LIVE CAMERA</span><canvas id="faceCanvas" class="hidden"></canvas></div>
+          <div class="grid grid-cols-3 gap-2 mt-4">
+            <div data-face-step="center" class="face-step active"><span>1</span><b>Center</b></div><div data-face-step="left" class="face-step"><span>2</span><b>Left</b></div><div data-face-step="right" class="face-step"><span>3</span><b>Right</b></div>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-4"><div id="faceProgress" class="h-full w-0 bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-300"></div></div>
+          <p id="cameraMessage" role="status" aria-live="polite" class="text-xs leading-relaxed text-slate-600 mt-4 min-h-10">Preparing camera and face recognition…</p>
+          <button id="retakeFace" type="button" class="hidden mt-2 text-xs font-bold text-indigo-700 hover:text-indigo-900"><i class="fa-solid fa-rotate-right mr-1"></i> Scan face again</button>
+          <div class="mt-5 pt-4 border-t border-slate-100 flex gap-2.5"><i class="fa-solid fa-shield-halved text-slate-400 mt-0.5"></i><p class="text-[10px] leading-relaxed text-slate-400">Face samples are used for attendance matching. This guided head-turn capture is not certified liveness detection and does not fully prevent photo or video spoofing.</p></div>
+        </section>
+      </form>
+      <%- include("partials/footer") %>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.min.js"></script>
+  <script src="/js/face.js"></script>
+  <script>
+    document.getElementById('menuBtn')?.addEventListener('click',()=>document.getElementById('sidebar')?.classList.toggle('open'));
+    const video=document.getElementById('faceVideo'),canvas=document.getElementById('faceCanvas'),message=document.getElementById('cameraMessage'),progress=document.getElementById('faceProgress'),badge=document.getElementById('faceStatusBadge'),form=document.getElementById('employeeForm'),save=document.getElementById('saveEmployee');
+    let camera=null,faceImage='',faceDescriptors=[],run=0;
+    function stopCamera(){if(camera)camera.getTracks().forEach(track=>track.stop());camera=null;video.srcObject=null}
+    function setStatus(text,state='amber'){message.textContent=text;badge.textContent=state==='green'?'ENROLLED':state==='red'?'RETRY':state==='blue'?'SCANNING':'WAITING';badge.className='rounded-full px-3 py-1.5 text-[10px] font-extrabold tracking-wide '+(state==='green'?'bg-emerald-50 text-emerald-700':state==='red'?'bg-rose-50 text-rose-700':state==='blue'?'bg-blue-50 text-blue-700':'bg-amber-50 text-amber-700')}
+    function setStep(pose){const order=['center','left','right'];document.querySelectorAll('[data-face-step]').forEach(el=>{const i=order.indexOf(el.dataset.faceStep),active=order.indexOf(pose);el.classList.toggle('active',el.dataset.faceStep===pose);el.classList.toggle('done',i<active||faceDescriptors.length>i)})}
+    async function startEnrollment(){
+      const current=++run;stopCamera();faceImage='';faceDescriptors=[];progress.style.width='0%';document.getElementById('facePreview').classList.add('hidden');video.classList.remove('hidden');document.getElementById('faceGuide').classList.remove('hidden');document.getElementById('retakeFace').classList.add('hidden');setStep('center');
+      try{
+        setStatus('Loading face recognition models…','blue');await AttendlyFace.loadModels();if(current!==run)return;
+        setStatus('Requesting camera permission…','blue');
+        const constraints={audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640,max:640},height:{ideal:480,max:480},frameRate:{ideal:24,max:30}}};
+        try{camera=await navigator.mediaDevices.getUserMedia(constraints)}catch(_){camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false})}
+        if(current!==run){stopCamera();return}video.srcObject=camera;await video.play();
+        const sequence=[{pose:'center',label:'Look straight into the camera and hold still'},{pose:'left',label:'Slowly turn your face slightly to your left'},{pose:'right',label:'Now slowly turn your face slightly to your right'}];
+        for(let i=0;i<sequence.length;i++){
+          const step=sequence[i];setStep(step.pose);setStatus(step.label+' · '+(i+1)+' of 3','blue');let stable=0,sample=null;const deadline=Date.now()+15000;
+          while(Date.now()<deadline&&stable<3){
+            if(current!==run)return;
+            try{const candidate=await AttendlyFace.getFaceSampleFromVideo(video);if(candidate.pose===step.pose&&candidate.score>=0.62){stable++;sample=candidate}else{stable=0;setStatus(candidate.score<0.62?'Improve lighting and keep your face visible.':step.label+' · '+(i+1)+' of 3','blue')}}
+            catch(error){stable=0;setStatus(error.message,'amber')}
+            await new Promise(resolve=>setTimeout(resolve,220));
+          }
+          if(stable<3||!sample)throw new Error('Could not capture the '+step.pose+' angle. Please retry in good lighting.');
+          faceDescriptors.push(sample.descriptor);progress.style.width=((i+1)/3*100)+'%';document.querySelector('[data-face-step="'+step.pose+'"]').classList.add('done');
+          if(step.pose==='center'){canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);faceImage=canvas.toDataURL('image/jpeg',0.88)}
+        }
+        if(current!==run)return;document.getElementById('facePreview').src=faceImage;document.getElementById('facePreview').classList.remove('hidden');video.classList.add('hidden');document.getElementById('faceGuide').classList.add('hidden');setStatus('Face profile captured successfully. Ready to save.','green');document.getElementById('retakeFace').classList.remove('hidden');stopCamera();
+      }catch(error){if(current!==run)return;stopCamera();faceImage='';faceDescriptors=[];progress.style.width='0%';setStatus(error.message||'Face enrollment failed. Please retry.','red');document.getElementById('retakeFace').classList.remove('hidden')}
+    }
+    document.getElementById('retakeFace').addEventListener('click',startEnrollment);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();const error=document.getElementById('formError');error.textContent='';
+      if(!faceImage||faceDescriptors.length!==3){error.textContent='Please complete the automatic 3-angle face scan before saving.';return}
+      save.disabled=true;save.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Saving employee…';
+      try{
+        const data=Object.fromEntries(new FormData(form));const response=await fetch('/api/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,faceImage,faceDescriptors})});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not save employee');
+        run++;stopCamera();window.location.href='/employees?created=1';
+      }catch(err){error.textContent=err.message;save.disabled=false;save.innerHTML='<i class="fa-solid fa-user-plus"></i> Save employee'}
+    });
+    window.addEventListener('pagehide',()=>{run++;stopCamera()});
+    startEnrollment();
+  </script>
+</body>
+</html>
