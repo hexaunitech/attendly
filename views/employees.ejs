@@ -123,6 +123,7 @@
                 <td colspan="6" class="p-8 text-center text-sm text-slate-400">No employees saved yet. Use Add employee to create the first record.</td>
               </tr>
             <% } %>
+            <tr id="noEmployeeResults" hidden><td colspan="6" class="px-6 py-14 text-center"><span class="mx-auto mb-3 grid place-items-center w-12 h-12 rounded-2xl bg-slate-100 text-slate-400"><i class="fa-solid fa-magnifying-glass text-lg"></i></span><p class="font-semibold text-slate-700">No matching employees</p><p class="text-xs text-slate-400 mt-1">Try another search or clear the filters.</p></td></tr>
           </tbody>
         </table>
       </div>
@@ -239,7 +240,9 @@
         (face === 'all' || (face === 'enrolled' ? data.enrolled : !data.enrolled));
       row.hidden = !matches;
     });
-    document.getElementById('visibleEmployeeCount').textContent = rows.filter(row => !row.hidden).length;
+    const visibleCount = rows.filter(row => !row.hidden).length;
+    document.getElementById('visibleEmployeeCount').textContent = visibleCount;
+    document.getElementById('noEmployeeResults').hidden = rows.length === 0 || visibleCount > 0;
     syncSelection();
   }
   ['search','departmentFilter','faceFilter'].forEach(id => document.getElementById(id).addEventListener(id === 'search' ? 'input' : 'change', applyEmployeeFilters));
@@ -291,7 +294,7 @@
       catch(error){failures.push(id+': '+error.message);}
     }
     updateEmployeeStats();applyEmployeeFilters();
-    button.innerHTML='<i class="fa-regular fa-trash-can"></i> Delete selected';
+    button.innerHTML='<i class="fa-regular fa-trash-can"></i> Delete selected';button.disabled=selectedEmployees.size===0;
     if(failures.length) alert('Some employees could not be deleted:\\n'+failures.join('\\n')); else document.getElementById('createdNotice').classList.add('hidden');
   });
   function openEmployeeDetails(id) {
@@ -492,8 +495,10 @@
       const r = await fetch('/api/employees/' + encodeURIComponent(b.dataset.delete), { method: 'DELETE' });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Delete failed');
+      selectedEmployees.delete(b.dataset.delete);
       b.closest('tr').remove();
       updateEmployeeStats();
+      syncSelection();
     } catch (err) {
       alert(err.message);
     } finally {
