@@ -1,5 +1,6 @@
 const express = require('express');
 const path = require('path');
+const crypto = require('crypto');
 require('dotenv').config();
 const session = require('express-session');
 const passport = require('passport');
@@ -501,6 +502,67 @@ app.post('/api/attendance/match', async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+
+const adminLoginAttempts = new Map();
+function safeSecretEqual(input, expected) {
+  const a = Buffer.from(String(input || ''));
+  const b = Buffer.from(String(expected || ''));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function requireAdmin(req, res, next) {
+  if (req.session?.adminAuthenticated === true) return next();
+  return res.redirect('/admin/login');
+}
+app.get('/admin/login', (req, res) => {
+  if (!process.env.ADMIN_PASSWORD) return res.status(503).render('admin-login', { setupRequired: true, error: null });
+  if (req.session?.adminAuthenticated) return res.redirect('/admin');
+  res.render('admin-login', { setupRequired: false, error: null });
+});
+app.post('/admin/login', async (req, res, next) => {
+  if (!process.env.ADMIN_PASSWORD) return res.status(503).render('admin-login', { setupRequired: true, error: null });
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const attempt = adminLoginAttempts.get(ip) || { count: 0, until: 0 };
+  if (attempt.until > Date.now()) return res.status(429).render('admin-login', { setupRequired: false, error: 'Too many attempts. Try again in 15 minutes.' });
+  if (!safeSecretEqual(req.body?.password, process.env.ADMIN_PASSWORD)) {
+    attempt.count += 1;
+    if (attempt.count >= 5) { attempt.count = 0; attempt.until = Date.now() + 15 * 60 * 1000; }
+    adminLoginAttempts.set(ip, attempt);
+    return res.status(401).render('admin-login', { setupRequired: false, error: 'Incorrect password. Please try again.' });
+  }
+  adminLoginAttempts.delete(ip);
+  req.session.adminAuthenticated = true;
+  req.session.adminLoginAt = Date.now();
+  await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
+  res.redirect('/admin');
+});
+app.post('/admin/logout', (req, res) => {
+  if (req.session) {
+    delete req.session.adminAuthenticated;
+    delete req.session.adminLoginAt;
+  }
+  res.redirect('/admin/login');
+});
+app.get('/admin', requireAdmin, async (_req, res) => {
+  try {
+    const [countRows, accountRows] = await Promise.all([
+      sql`SELECT COUNT(*)::int AS total FROM users`,
+      sql`SELECT id, email, full_name, avatar_url, updated_at FROM users ORDER BY updated_at DESC NULLS LAST LIMIT 10`
+    ]);
+    const [activeRows] = await Promise.all([
+      sql`SELECT COUNT(*)::int AS total FROM users WHERE updated_at >= NOW() - INTERVAL '30 days'`
+    ]);
+    res.set('Cache-Control', 'no-store');
+    res.render('admin-dashboard', {
+      stats: { totalAccounts: countRows[0]?.total || 0, recentlyUpdated: activeRows[0]?.total || 0 },
+      accounts: accountRows,
+      adminLoginAt: _req.session.adminLoginAt || Date.now()
+    });
+  } catch (error) {
+    console.error('Admin dashboard query failed:', error);
+    res.status(500).send('Admin dashboard is temporarily unavailable.');
   }
 });
 
