@@ -66,7 +66,7 @@
 
   async function getDescriptorFromImage(imgEl) {
     await loadModels();
-    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.55 });
+    const options = detectorOptions || (detectorOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.52 }));
     const result = await faceapi.detectSingleFace(imgEl, options).withFaceLandmarks().withFaceDescriptor();
     if (!result) throw new Error('No face detected in captured photo.');
     return { descriptor: Array.from(result.descriptor) };
