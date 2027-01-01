@@ -14,6 +14,10 @@
     .nav-active{background:linear-gradient(90deg,rgba(37,99,235,.10),rgba(79,70,229,.06));color:#1e3a8a}
     .nav-active .nav-ic{color:#2563eb}
     .bar{background:linear-gradient(180deg,#60a5fa,#2563eb);min-height:3px;border-radius:7px 7px 2px 2px}
+    .skeleton{position:relative;overflow:hidden;background:#edf1f7;border-radius:8px}
+    .skeleton:after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);animation:shimmer 1.35s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    @media(prefers-reduced-motion:reduce){.skeleton:after{animation:none}}
     @media(max-width:1024px){#sidebar{transform:translateX(-100%);position:fixed;z-index:50;transition:transform .25s}#sidebar.open{transform:translateX(0)}}
   </style>
   <link rel="stylesheet" href="/css/attendly-ui.css">
@@ -32,78 +36,53 @@
         <a href="/employees" class="btn-primary text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm inline-flex items-center justify-center gap-2"><i class="fa-solid fa-user-plus"></i> Manage employees</a>
       </div>
 
-      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-        <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex justify-between items-center"><p class="text-sm text-slate-500">Total employees</p><span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 grid place-items-center"><i class="fa-solid fa-users"></i></span></div>
-          <p class="text-3xl font-extrabold text-slate-800 mt-3"><%= dashboardData.employeeCount %></p>
-          <p class="text-xs text-slate-400 mt-1">From your employee sheet</p>
-        </article>
-        <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex justify-between items-center"><p class="text-sm text-slate-500">Faces enrolled</p><span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 grid place-items-center"><i class="fa-solid fa-user-check"></i></span></div>
-          <p class="text-3xl font-extrabold text-slate-800 mt-3"><%= dashboardData.faceEnrolled %></p>
-          <p class="text-xs text-slate-400 mt-1">Employees with a saved face profile</p>
-        </article>
-        <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex justify-between items-center"><p class="text-sm text-slate-500">Checked in today</p><span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center"><i class="fa-solid fa-circle-check"></i></span></div>
-          <p class="text-3xl font-extrabold text-slate-800 mt-3"><%= dashboardData.checkedInToday %></p>
-          <p class="text-xs text-slate-400 mt-1">Based on each employee’s latest event</p>
-        </article>
-        <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex justify-between items-center"><p class="text-sm text-slate-500">Events today</p><span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 grid place-items-center"><i class="fa-solid fa-clock-rotate-left"></i></span></div>
-          <p class="text-3xl font-extrabold text-slate-800 mt-3"><%= dashboardData.todayEvents %></p>
-          <p class="text-xs text-slate-400 mt-1">Check-in and check-out records</p>
-        </article>
-      </section>
-
-      <div class="grid grid-cols-1 xl:grid-cols-5 gap-5 mb-6">
-        <section class="xl:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm min-w-0">
-          <div class="mb-5"><h2 class="font-bold text-lg text-slate-800">Weekly check-ins</h2><p class="text-xs text-slate-400 mt-1">Actual sign-in events recorded over the last 7 days</p></div>
-          <% const maxWeekly = Math.max(1,...dashboardData.weekly.map(day=>day.count)); %>
-          <div class="h-48 flex items-end gap-3 sm:gap-5 border-b border-slate-100 pb-2">
-            <% dashboardData.weekly.forEach(day=>{ %>
-              <div class="flex-1 h-full flex flex-col items-center justify-end gap-2 min-w-0">
-                <span class="text-xs font-semibold text-slate-600"><%= day.count %></span>
-                <div class="w-full max-w-10 flex-1 flex items-end"><div class="bar w-full" style="height:<%= Math.max(day.count ? 8 : 2,(day.count/maxWeekly)*100) %>%"></div></div>
-                <span class="text-[11px] text-slate-400"><%= day.label %></span>
-              </div>
-            <% }) %>
-          </div>
-          <% if (!dashboardData.weekly.some(day=>day.count)) { %><p class="text-xs text-slate-400 mt-3">No check-in records found for this period yet.</p><% } %>
-        </section>
-
-        <section class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm min-w-0">
-          <div class="mb-4"><h2 class="font-bold text-lg text-slate-800">Attendance snapshot</h2><p class="text-xs text-slate-400 mt-1">Today’s recorded activity</p></div>
-          <div class="space-y-4">
-            <div class="flex items-center justify-between"><span class="text-sm text-slate-600">Employees</span><strong class="text-slate-800"><%= dashboardData.employeeCount %></strong></div>
-            <div class="flex items-center justify-between"><span class="text-sm text-slate-600">Currently checked in</span><strong class="text-emerald-600"><%= dashboardData.checkedInToday %></strong></div>
-            <div class="flex items-center justify-between"><span class="text-sm text-slate-600">Attendance events</span><strong class="text-slate-800"><%= dashboardData.todayEvents %></strong></div>
-          </div>
-          <p class="text-xs text-slate-400 mt-5 pt-4 border-t border-slate-100">Late arrivals and leave are not shown because those statuses are not currently recorded by the app.</p>
-          <a href="/attendance" class="inline-flex items-center gap-2 text-sm text-blue-600 font-semibold mt-4">View attendance <i class="fa-solid fa-arrow-right text-xs"></i></a>
-        </section>
+      <div id="dashboardError" class="hidden mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-center justify-between gap-3" role="alert">
+        <span id="dashboardErrorText">Dashboard data could not be loaded.</span>
+        <button id="dashboardRetry" class="font-semibold underline underline-offset-2 shrink-0">Try again</button>
       </div>
 
-      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3"><div><h2 class="font-bold text-lg text-slate-800">Recent activity</h2><p class="text-xs text-slate-400 mt-1">Latest real attendance events</p></div><a href="/attendance" class="text-xs font-semibold text-blue-600">View all</a></div>
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[620px] text-sm text-left">
-            <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th class="px-5 py-3">Employee</th><th class="px-5 py-3">Date</th><th class="px-5 py-3">Time</th><th class="px-5 py-3">Event</th></tr></thead>
-            <tbody class="divide-y divide-slate-100">
-              <% if(dashboardData.recentActivity.length){ dashboardData.recentActivity.forEach(item=>{ %>
-                <tr><td class="px-5 py-3.5"><p class="font-semibold text-slate-800"><%= item.name || "Employee" %></p><p class="text-[11px] text-slate-400"><%= item.employeeId %></p></td><td class="px-5 py-3.5 text-slate-600"><%= item.date %></td><td class="px-5 py-3.5 text-slate-600"><%= new Date(item.matchedAt).toLocaleTimeString("en",{hour:"2-digit",minute:"2-digit"}) %></td><td class="px-5 py-3.5"><span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= String(item.status).toLowerCase().includes("out") ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700" %>"><%= item.status %></span></td></tr>
-              <% }) } else { %>
-                <tr><td colspan="4" class="px-5 py-10 text-center text-sm text-slate-400">No attendance activity has been recorded yet.</td></tr>
-              <% } %>
-            </tbody>
-          </table>
+      <div id="dashboardContent" aria-busy="true">
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+          <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="flex justify-between items-center"><p class="text-sm text-slate-500">Total employees</p><span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 grid place-items-center"><i class="fa-solid fa-users"></i></span></div><p id="employeeCount" class="text-3xl font-extrabold text-slate-800 mt-3"><span class="skeleton block h-9 w-16"></span></p><p class="text-xs text-slate-400 mt-1">From your employee sheet</p></article>
+          <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="flex justify-between items-center"><p class="text-sm text-slate-500">Faces enrolled</p><span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 grid place-items-center"><i class="fa-solid fa-user-check"></i></span></div><p id="faceEnrolled" class="text-3xl font-extrabold text-slate-800 mt-3"><span class="skeleton block h-9 w-16"></span></p><p class="text-xs text-slate-400 mt-1">Employees with a saved face profile</p></article>
+          <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="flex justify-between items-center"><p class="text-sm text-slate-500">Checked in today</p><span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center"><i class="fa-solid fa-circle-check"></i></span></div><p id="checkedInToday" class="text-3xl font-extrabold text-slate-800 mt-3"><span class="skeleton block h-9 w-16"></span></p><p class="text-xs text-slate-400 mt-1">Based on each employee’s latest event</p></article>
+          <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="flex justify-between items-center"><p class="text-sm text-slate-500">Events today</p><span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 grid place-items-center"><i class="fa-solid fa-clock-rotate-left"></i></span></div><p id="todayEvents" class="text-3xl font-extrabold text-slate-800 mt-3"><span class="skeleton block h-9 w-16"></span></p><p class="text-xs text-slate-400 mt-1">Check-in and check-out records</p></article>
+        </section>
+
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-5 mb-6">
+          <section class="xl:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm min-w-0">
+            <div class="mb-5"><h2 class="font-bold text-lg text-slate-800">Weekly check-ins</h2><p class="text-xs text-slate-400 mt-1">Actual sign-in events recorded over the last 7 days</p></div>
+            <div id="weeklyChart" class="h-48 flex items-end gap-3 sm:gap-5 border-b border-slate-100 pb-2">
+              <% for(let i=0;i<7;i++){ %><div class="flex-1 h-full flex flex-col items-center justify-end gap-2 min-w-0"><span class="skeleton h-3 w-5"></span><div class="w-full max-w-10 flex-1 flex items-end"><div class="skeleton w-full h-2/3"></div></div><span class="skeleton h-3 w-7"></span></div><% } %>
+            </div>
+            <p id="weeklyEmpty" class="hidden text-xs text-slate-400 mt-3">No check-in records found for this period yet.</p>
+          </section>
+
+          <section class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm min-w-0">
+            <div class="mb-4"><h2 class="font-bold text-lg text-slate-800">Attendance snapshot</h2><p class="text-xs text-slate-400 mt-1">Today’s recorded activity</p></div>
+            <div class="space-y-4">
+              <div class="flex items-center justify-between"><span class="text-sm text-slate-600">Employees</span><strong id="snapshotEmployees" class="skeleton h-4 w-8"></strong></div>
+              <div class="flex items-center justify-between"><span class="text-sm text-slate-600">Currently checked in</span><strong id="snapshotCheckedIn" class="skeleton h-4 w-8"></strong></div>
+              <div class="flex items-center justify-between"><span class="text-sm text-slate-600">Attendance events</span><strong id="snapshotEvents" class="skeleton h-4 w-8"></strong></div>
+            </div>
+            <p class="text-xs text-slate-400 mt-5 pt-4 border-t border-slate-100">Late arrivals and leave are not shown because those statuses are not currently recorded by the app.</p>
+            <a href="/attendance" class="inline-flex items-center gap-2 text-sm text-blue-600 font-semibold mt-4">View attendance <i class="fa-solid fa-arrow-right text-xs"></i></a>
+          </section>
         </div>
-      </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3"><div><h2 class="font-bold text-lg text-slate-800">Recent activity</h2><p class="text-xs text-slate-400 mt-1">Latest real attendance events</p></div><a href="/attendance" class="text-xs font-semibold text-blue-600">View all</a></div>
+          <div class="overflow-x-auto"><table class="w-full min-w-[620px] text-sm text-left">
+            <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400"><tr><th class="px-5 py-3">Employee</th><th class="px-5 py-3">Date</th><th class="px-5 py-3">Time</th><th class="px-5 py-3">Event</th></tr></thead>
+            <tbody id="recentActivity" class="divide-y divide-slate-100">
+              <% for(let i=0;i<4;i++){ %><tr><td class="px-5 py-3.5"><span class="skeleton block h-4 w-28 mb-2"></span><span class="skeleton block h-3 w-16"></span></td><td class="px-5 py-3.5"><span class="skeleton block h-4 w-20"></span></td><td class="px-5 py-3.5"><span class="skeleton block h-4 w-14"></span></td><td class="px-5 py-3.5"><span class="skeleton block h-6 w-20 rounded-full"></span></td></tr><% } %>
+            </tbody>
+          </table></div>
+        </section>
+      </div>
       <%- include("partials/footer") %>
     </div>
   </main>
-  <script>
-    const menuBtn=document.getElementById("menuBtn"),sidebar=document.getElementById("sidebar");
-    menuBtn?.addEventListener("click",()=>sidebar?.classList.toggle("open"));
-  </script>
+  <script src="/js/dashboard.js" defer></script>
 </body>
 </html>
