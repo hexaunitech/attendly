@@ -64,3 +64,8 @@ table tbody tr:hover{background:#fafbff}
   body.sidebar-collapsed .sidebar .nav-active{box-shadow:inset 3px 0 #4f46e5}
 }
 @media(max-width:1024px){#menuBtn{display:inline-flex!important}}
+
+#menuBtn{color:#64748b;background:transparent;border:1px solid transparent}
+#menuBtn:hover{color:#4338ca;background:#eef2ff;border-color:#e0e7ff}
+#menuBtn svg{display:block;flex:none;transition:transform .2s ease}
+#menuBtn:active svg{transform:scale(.94)}
