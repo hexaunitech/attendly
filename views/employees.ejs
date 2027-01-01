@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
-    body{font-family:Inter,sans-serif;background:#f6f8fb}
+    body{font-family:Inter,sans-serif;background:#f5f7fb}.employee-card{background:#fff;border:1px solid #e7ebf2;border-radius:18px;box-shadow:0 2px 8px rgba(15,23,42,.035)}.employee-table tbody tr:hover{background:#f8faff}
     h1,h2,.brand{font-family:Manrope,sans-serif}
     .sidebar{background:linear-gradient(180deg,#fff 0%,#fbfdff 100%);overflow-y:auto}
     .brand-badge,.btn-primary{background:linear-gradient(135deg,#2563eb,#4f46e5)}
@@ -28,43 +28,43 @@
 <main class="lg:ml-64 min-h-screen flex flex-col">
   <%- include("partials/header", { pageTitle: "Employees" }) %>
 
-  <div class="p-5 lg:p-8 flex-1 max-w-7xl w-full mx-auto">
+  <div class="px-4 sm:px-6 lg:px-8 py-7 lg:py-9 flex-1 max-w-[1500px] w-full mx-auto">
 
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-7">
       <div>
-        <p class="text-[11px] font-semibold tracking-widest text-slate-400 mb-2">YOUR TEAM</p>
-        <h1 class="text-3xl font-extrabold text-slate-800">Employees</h1>
-        <p class="text-sm text-slate-500 mt-1">Manage employee profiles and face enrollment.</p>
+        <p class="text-[11px] font-semibold tracking-widest text-slate-400 mb-2">PEOPLE &amp; ACCESS / DIRECTORY</p>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Employee directory</h1>
+        <p class="text-sm text-slate-500 mt-1">Manage your people, employee details and face-recognition enrollment in one place.</p>
       </div>
       <a href="/employees/new" class="btn-primary inline-flex items-center gap-2 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm"><i class="fa-solid fa-user-plus"></i> Add employee</a>
     </div>
 
     <div id="createdNotice" class="hidden mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"><i class="fa-solid fa-circle-check mr-2"></i>Employee added successfully. Their profile is ready for attendance tracking.</div>
     <section class="grid sm:grid-cols-3 gap-4 mb-6">
-      <div class="bg-white border border-slate-200 rounded-2xl p-5">
+      <div class="employee-card p-5">
         <p class="text-xs text-slate-500">Total employees</p>
-        <b id="totalEmployeeCount" class="text-2xl text-slate-800 block mt-2"><%= employees.length %></b>
+        <b id="totalEmployeeCount" class="text-3xl font-extrabold text-slate-900 block mt-4"><%= employees.length %></b>
       </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-5">
         <p class="text-xs text-slate-500">Face enrolled</p>
-        <b id="faceEnrolledCount" class="text-2xl text-emerald-600 block mt-2"><%= employees.filter(e => e.descriptor).length %></b>
+        <b id="faceEnrolledCount" class="text-3xl font-extrabold text-slate-900 block mt-4"><%= employees.filter(e => e.descriptor).length %></b>
       </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-5">
         <p class="text-xs text-slate-500">Needs enrollment</p>
-        <b id="needsEnrollmentCount" class="text-2xl text-amber-600 block mt-2"><%= employees.filter(e => !e.descriptor).length %></b>
+        <b id="needsEnrollmentCount" class="text-3xl font-extrabold text-slate-900 block mt-4"><%= employees.filter(e => !e.descriptor).length %></b>
       </div>
     </section>
 
-    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+    <section class="employee-card overflow-hidden">
       <div class="p-4 sm:p-5 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between border-b border-slate-100">
         <div>
           <h2 class="font-bold text-slate-800">All employees</h2>
           <p class="text-xs text-slate-400 mt-1">Employee profiles and face enrollment</p>
         </div>
-        <input id="search" class="w-full sm:w-64 px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:border-blue-400" placeholder="Search employees...">
+        <input id="search" class="w-full sm:w-72 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm outline-none focus:bg-white focus:border-blue-400" placeholder="Search employees...">
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-left min-w-[680px]">
+        <table class="employee-table w-full text-left min-w-[760px]">
           <thead class="bg-slate-50 text-[10px] tracking-wider text-slate-400">
             <tr>
               <th class="p-4">EMPLOYEE</th>
@@ -77,13 +77,13 @@
           </thead>
           <tbody id="employeeRows" class="divide-y divide-slate-100">
             <% if (employees.length) { employees.forEach(employee => { %>
-              <tr data-employee-id="<%= employee.id %>">
+              <tr data-employee-id="<%= employee.id %>" class="group hover:bg-slate-50/80 transition-colors">
                 <td class="p-4">
                   <div class="flex items-center gap-3">
                     <% if (employee.imageUrl) { %>
-                      <img src="<%= employee.imageUrl.startsWith('http') ? '/api/drive-image/' + (employee.imageUrl.match(/[-\w]{25,}/)?.[0] || employee.imageUrl) : '/api/drive-image/' + employee.imageUrl %>" alt="" class="w-9 h-9 rounded-full object-cover">
+                      <img src="<%= employee.imageUrl.startsWith('http') ? '/api/drive-image/' + (employee.imageUrl.match(/[-\w]{25,}/)?.[0] || employee.imageUrl) : '/api/drive-image/' + employee.imageUrl %>" alt="" class="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm">
                     <% } else { %>
-                      <span class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold"><%= employee.name.slice(0,2).toUpperCase() %></span>
+                      <span class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 flex items-center justify-center text-xs font-bold ring-2 ring-white shadow-sm"><%= employee.name.slice(0,2).toUpperCase() %></span>
                     <% } %>
                     <div>
                       <b class="block text-sm text-slate-700"><%= employee.name %></b>
@@ -102,8 +102,8 @@
                 </td>
                 <td class="text-xs text-emerald-700">Active</td>
                 <td class="whitespace-nowrap">
-                  <button type="button" data-edit="<%= employee.id %>" data-name="<%= employee.name %>" data-email="<%= employee.email %>" data-department="<%= employee.department %>" class="text-blue-600 text-xs font-semibold mr-3">Edit</button>
-                  <button type="button" data-delete="<%= employee.id %>" class="text-rose-600 text-xs font-semibold">Delete</button>
+                  <button type="button" data-edit="<%= employee.id %>" data-name="<%= employee.name %>" data-email="<%= employee.email %>" data-department="<%= employee.department %>" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 transition"><i class="fa-solid fa-pen text-[10px]"></i> Edit</button>
+                  <button type="button" data-delete="<%= employee.id %>" class="ml-1 inline-grid place-items-center w-8 h-8 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"><i class="fa-regular fa-trash-can text-xs"></i></button>
                 </td>
               </tr>
             <% }) } else { %>
