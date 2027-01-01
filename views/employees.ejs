@@ -206,8 +206,6 @@
 <script>
   // ----- UI helpers -----
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-  document.getElementById('menuBtn')?.addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
   if (new URLSearchParams(window.location.search).get('created') === '1') {
     document.getElementById('createdNotice')?.classList.remove('hidden');
     window.history.replaceState({}, '', '/employees');
