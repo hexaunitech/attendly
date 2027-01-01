@@ -31,7 +31,7 @@
     <%- include("partials/header",{pageTitle:"Add employee"}) %>
     <div class="page-content p-4 lg:px-6 lg:py-4 max-w-[1500px] w-full mx-auto flex-1">
       <div class="flex items-center justify-between gap-3 mb-3 shrink-0">
-        <div class="min-w-0"><div class="flex items-center gap-2 text-[10px] text-slate-400 mb-1"><a href="/employees" class="hover:text-indigo-600">Employees</a><i class="fa-solid fa-chevron-right text-[8px]"></i><span class="text-slate-600 font-semibold">Add employee</span></div><h1 class="text-2xl lg:text-[27px] font-extrabold text-slate-900">Add a team member</h1><p class="text-xs text-slate-500 mt-1">Create a profile and capture a secure 3-angle face reference.</p></div>
+        <div class="min-w-0"><div class="flex items-center gap-2 text-[10px] text-slate-400 mb-1"><a href="/employees" class="hover:text-indigo-600">Employees</a><i class="fa-solid fa-chevron-right text-[8px]"></i><span class="text-slate-600 font-semibold">Add employee</span></div><h1 class="text-2xl lg:text-[27px] font-extrabold text-slate-900">Add a team member</h1><p class="text-xs text-slate-500 mt-1">Create a profile and capture a face reference. Side-angle samples are optional.</p></div>
         <a href="/employees" class="shrink-0 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-800 rounded-xl border border-slate-200 bg-white px-3 py-2.5"><i class="fa-solid fa-arrow-left"></i><span class="hidden sm:inline">Back to employees</span><span class="sm:hidden">Back</span></a>
       </div>
       <form id="employeeForm" class="page-grid grid grid-cols-1 lg:grid-cols-[.88fr_1.12fr] gap-4 items-stretch">
@@ -50,7 +50,7 @@
           <p id="formError" role="alert" class="text-xs text-rose-600 mt-2"></p>
         </section>
         <section class="panel p-4 lg:p-5 flex flex-col">
-          <div class="flex items-center justify-between gap-3 mb-3"><div class="flex items-center gap-3"><span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center"><i class="fa-solid fa-face-smile text-base"></i></span><div><h2 class="font-extrabold text-slate-900 text-base">Face enrollment</h2><p class="text-[11px] text-slate-400 mt-0.5">Automatic guided capture · 3 angles</p></div></div><span id="faceStatusBadge" class="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1.5 text-[9px] font-extrabold tracking-wide">STARTING</span></div>
+          <div class="flex items-center justify-between gap-3 mb-3"><div class="flex items-center gap-3"><span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center"><i class="fa-solid fa-face-smile text-base"></i></span><div><h2 class="font-extrabold text-slate-900 text-base">Face enrollment</h2><p class="text-[11px] text-slate-400 mt-0.5">Automatic capture · center required, side angles optional</p></div></div><span id="faceStatusBadge" class="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1.5 text-[9px] font-extrabold tracking-wide">STARTING</span></div>
           <div class="camera-frame"><video id="faceVideo" autoplay muted playsinline></video><img id="facePreview" class="hidden absolute inset-0" alt="Captured employee face"><div id="faceGuide" class="camera-guide"></div><span class="absolute top-2.5 left-2.5 rounded-full bg-slate-950/65 text-white text-[9px] px-2.5 py-1.5"><i class="fa-solid fa-circle text-[5px] text-emerald-400 mr-1"></i> LIVE CAMERA</span><canvas id="faceCanvas" class="hidden"></canvas></div>
           <div class="grid grid-cols-3 gap-2 mt-3"><div data-face-step="center" class="face-step active"><span>1</span><b>Center</b></div><div data-face-step="left" class="face-step"><span>2</span><b>Left</b></div><div data-face-step="right" class="face-step"><span>3</span><b>Right</b></div></div>
           <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-3"><div id="faceProgress" class="h-full w-0 bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-300"></div></div>
@@ -82,7 +82,7 @@
         const sequence=[{pose:'center',label:'Look straight at the camera'},{pose:'left',label:'Slowly turn your head slightly LEFT'},{pose:'right',label:'Now slowly turn your head slightly RIGHT'}];
         let firstTurnPose=null;
         for(let i=0;i<sequence.length;i++){
-          const step=sequence[i];setStep(step.pose);setStatus(step.label+' · '+(i+1)+' of 3','blue');let stable=0,sample=null;const deadline=Date.now()+22000;
+          const step=sequence[i],required=step.pose==='center';setStep(step.pose);setStatus(step.label+(required?' · required':' · optional'),'blue');let stable=0,sample=null;const deadline=Date.now()+(required?12000:4500);
           while(Date.now()<deadline&&stable<2){
             if(current!==run)return;
             try{
@@ -93,18 +93,25 @@
             }catch(error){stable=0;setStatus(error.message||'Keep your face visible inside the guide.','amber')}
             await wait(180);
           }
-          if(stable<2||!sample)throw new Error('We could not capture the '+step.pose+' angle. Keep your face in the frame and follow the direction slowly.');
+          if(stable<2||!sample){
+            if(required)throw new Error('Keep your face centered, look straight and hold still for a moment.');
+            setStatus(step.pose.toUpperCase()+' angle skipped — continuing with your face profile.','amber');
+            document.querySelector('[data-face-step="'+step.pose+'"]').classList.add('done');
+            progress.style.width=((i+1)/3*100)+'%';
+            await wait(350);
+            continue;
+          }
           if(step.pose==='left')firstTurnPose=sample.pose;
           faceDescriptors.push(sample.descriptor);progress.style.width=((i+1)/3*100)+'%';document.querySelector('[data-face-step="'+step.pose+'"]').classList.add('done');
           if(step.pose==='center'){canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);faceImage=canvas.toDataURL('image/jpeg',0.88)}
         }
-        if(current!==run)return;document.getElementById('facePreview').src=faceImage;document.getElementById('facePreview').classList.remove('hidden');video.classList.add('hidden');document.getElementById('faceGuide').classList.add('hidden');setStatus('Face profile captured. You can save this employee now.','green');stopCamera();
+        if(current!==run)return;document.getElementById('facePreview').src=faceImage;document.getElementById('facePreview').classList.remove('hidden');video.classList.add('hidden');document.getElementById('faceGuide').classList.add('hidden');setStatus('Face profile captured. Optional side angles were added when available. Ready to save.','green');stopCamera();
       }catch(error){if(current!==run)return;stopCamera();faceImage='';faceDescriptors=[];progress.style.width='0%';setStatus(error.message||'Face enrollment needs another scan.','red');retry.classList.remove('hidden')}
     }
     retry.addEventListener('click',startEnrollment);
     form.addEventListener('submit',async event=>{
       event.preventDefault();const error=document.getElementById('formError');error.textContent='';
-      if(!faceImage||faceDescriptors.length!==3){error.textContent='Complete the 3-angle face enrollment before saving.';return}
+      if(!faceImage||faceDescriptors.length<1){error.textContent='Complete the center face capture before saving.';return}
       save.disabled=true;save.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Saving employee…';
       try{const data=Object.fromEntries(new FormData(form));const response=await fetch('/api/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,faceImage,faceDescriptors})});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not save employee');run++;stopCamera();window.location.href='/employees?created=1'}
       catch(err){error.textContent=err.message;save.disabled=false;save.innerHTML='<i class="fa-solid fa-user-plus"></i> Save employee'}
