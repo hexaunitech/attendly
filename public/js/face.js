@@ -2,6 +2,7 @@
 (function () {
   const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
   let modelsPromise = null;
+  let detectorOptions = null;
 
   async function loadModels() {
     if (modelsPromise) return modelsPromise;
@@ -29,7 +30,7 @@
     if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) {
       throw new Error('Camera is still starting. Please wait a moment.');
     }
-    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.55 });
+    const options = detectorOptions || (detectorOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.52 }));
     const result = await faceapi.detectSingleFace(videoEl, options).withFaceLandmarks().withFaceDescriptor();
     if (!result) throw new Error('Face not detected. Look at the camera and improve the lighting.');
     const box = result.detection.box;
