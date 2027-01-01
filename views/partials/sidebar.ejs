@@ -64,46 +64,53 @@
 
 <script>
 (() => {
-  const sidebar = document.getElementById('sidebar');
-  const menuButton = document.getElementById('menuBtn');
-  if (!sidebar || !menuButton || menuButton.dataset.menuReady === 'true') return;
-  menuButton.dataset.menuReady = 'true';
-  menuButton.setAttribute('aria-controls', 'sidebar');
-  menuButton.setAttribute('aria-expanded', 'false');
-  menuButton.setAttribute('aria-label', 'Open navigation menu');
-
-  const overlay = document.createElement('button');
-  overlay.type = 'button';
-  overlay.className = 'sidebar-overlay';
-  overlay.setAttribute('aria-label', 'Close navigation menu');
-  overlay.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(overlay);
-
-  const closeMenu = () => {
-    sidebar.classList.remove('is-open');
-    overlay.classList.remove('is-visible');
+  const initWorkspaceMenu = () => {
+    const sidebar = document.getElementById('sidebar');
+    const menuButton = document.getElementById('menuBtn');
+    if (!sidebar || !menuButton || menuButton.dataset.menuReady === 'true') return;
+    menuButton.dataset.menuReady = 'true';
+    menuButton.setAttribute('aria-controls', 'sidebar');
     menuButton.setAttribute('aria-expanded', 'false');
     menuButton.setAttribute('aria-label', 'Open navigation menu');
-    document.body.classList.remove('menu-open');
-  };
-  const openMenu = () => {
-    sidebar.classList.add('is-open');
-    overlay.classList.add('is-visible');
-    menuButton.setAttribute('aria-expanded', 'true');
-    menuButton.setAttribute('aria-label', 'Close navigation menu');
-    document.body.classList.add('menu-open');
-  };
 
-  menuButton.addEventListener('click', () => {
-    sidebar.classList.contains('is-open') ? closeMenu() : openMenu();
-  });
-  overlay.addEventListener('click', closeMenu);
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeMenu();
-  });
-  sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 1024) closeMenu();
-  });
+    const overlay = document.createElement('button');
+    overlay.type = 'button';
+    overlay.className = 'sidebar-overlay';
+    overlay.setAttribute('aria-label', 'Close navigation menu');
+    overlay.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(overlay);
+
+    const closeMenu = () => {
+      sidebar.classList.remove('is-open');
+      overlay.classList.remove('is-visible');
+      menuButton.setAttribute('aria-expanded', 'false');
+      menuButton.setAttribute('aria-label', 'Open navigation menu');
+      document.body.classList.remove('menu-open');
+    };
+    const openMenu = () => {
+      sidebar.classList.add('is-open');
+      overlay.classList.add('is-visible');
+      menuButton.setAttribute('aria-expanded', 'true');
+      menuButton.setAttribute('aria-label', 'Close navigation menu');
+      document.body.classList.add('menu-open');
+    };
+
+    menuButton.addEventListener('click', () => {
+      sidebar.classList.contains('is-open') ? closeMenu() : openMenu();
+    });
+    overlay.addEventListener('click', closeMenu);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeMenu();
+    });
+    sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 1024) closeMenu();
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWorkspaceMenu, { once: true });
+  } else {
+    initWorkspaceMenu();
+  }
 })();
 </script>
