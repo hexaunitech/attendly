@@ -36,7 +36,7 @@
         <h1 class="text-3xl font-extrabold text-slate-800">Employees</h1>
         <p class="text-sm text-slate-500 mt-1">Manage employee profiles and face enrollment.</p>
       </div>
-      <button id="openAdd" class="btn-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm">＋ Add employee</button>
+      <a href="/employees/new" class="btn-primary inline-flex items-center gap-2 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm"><i class="fa-solid fa-user-plus"></i> Add employee</a>
     </div>
 
     <section class="grid sm:grid-cols-3 gap-4 mb-6">
@@ -312,17 +312,6 @@
       document.getElementById('retakeFace').classList.remove('hidden');
     }
   }
-
-  document.getElementById('openAdd').onclick = () => {
-    editingId = null;
-    document.getElementById('employeeForm').reset();
-    document.getElementById('formError').textContent = '';
-    modal.querySelector('h2').textContent = 'Add employee';
-    document.getElementById('saveEmployee').textContent = 'Save employee';
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    startFaceEnrollment();
-  };
 
   async function closeModal() {
     enrollmentRun++;
