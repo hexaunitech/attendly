@@ -292,6 +292,7 @@
         <span class="corner bl"></span>
         <span class="corner br"></span>
         <div class="sweep hidden" id="sweep"></div>
+        <div id="poseHint" class="absolute bottom-4 left-1/2 -translate-x-1/2 z-[5] rounded-full border border-white/15 bg-slate-950/75 px-4 py-2 text-[11px] font-semibold tracking-wide text-white shadow-xl backdrop-blur-md whitespace-nowrap">CENTER · LOOK STRAIGHT</div>
 
         <!-- Result overlay -->
         <div class="result-card" id="resultCard">
@@ -348,6 +349,7 @@
     const resultName = document.getElementById('resultName');
     const resultMeta = document.getElementById('resultMeta');
     const resultEvent = document.getElementById('resultEvent');
+    const poseHint = document.getElementById('poseHint');
 
     let stream = null, working = false, lastMatchAt = 0, scanTimer = null;
 
@@ -358,6 +360,15 @@
       if (variant) statePill.classList.add(variant);
     }
     function setProgress(pct) { progress.style.width = pct + '%'; }
+    function setPoseHint(target) {
+      const labels = {
+        center: 'CENTER · LOOK STRAIGHT',
+        left: 'TURN SLIGHTLY TO YOUR LEFT',
+        right: 'TURN SLIGHTLY TO YOUR RIGHT'
+      };
+      poseHint.textContent = labels[target] || 'POSITION YOUR FACE';
+      poseHint.classList.toggle('border-emerald-300/50', target === 'center');
+    }
     function setStep(active) {
       steps.forEach(s => {
         const n = +s.dataset.step;
@@ -391,15 +402,29 @@
         await AttendlyFace.loadModels();
 
         setState('Starting secure camera…'); setProgress(40); setStep(1);
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        const cameraConstraints = {
+          audio: false,
+          video: {
+            facingMode: { ideal: 'user' },
+            width: { ideal: 640, max: 640 },
+            height: { ideal: 480, max: 480 },
+            frameRate: { ideal: 24, max: 30 }
+          }
+        };
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(cameraConstraints);
+        } catch (_) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        }
         video.srcObject = stream;
         await video.play();
 
         setProgress(65); setStep(1);
         sweep.classList.remove('hidden');
+        setPoseHint('center');
         setState('Ready · Position your face inside the frame', 'ok');
 
-        scanTimer = setInterval(scan, 1300);
+        scanTimer = setInterval(scan, 900);
       } catch (e) {
         setState('Unable to start scan: ' + e.message, 'err');
         setProgress(0);
@@ -408,6 +433,7 @@
 
     /* Guided scan: stable center, random head-turn prompt, then center match. */
     async function waitForPose(target, label, timeoutMs = 10000, requiredFrames = 2) {
+      setPoseHint(target);
       const deadline = Date.now() + timeoutMs;
       let stableFrames = 0;
       let latest = null;
@@ -440,16 +466,19 @@
         hideResult();
         setStep(2);
         setProgress(72);
-        await waitForPose('center', 'Look straight at the camera · hold still', 8000, 2);
+        setPoseHint('center');
+        await waitForPose('center', 'Look straight at the camera · hold still', 7000, 2);
 
         const challenge = Math.random() < 0.5 ? 'left' : 'right';
         const direction = challenge === 'left' ? 'slightly to your left' : 'slightly to your right';
         setProgress(80);
-        await waitForPose(challenge, 'Quick security check · turn ' + direction, 9000, 2);
+        setPoseHint(challenge);
+        await waitForPose(challenge, 'Quick security check · turn ' + direction, 8000, 2);
 
         setProgress(88);
         setState('Great · face centered again for identity matching', 'ok');
-        const centered = await waitForPose('center', 'Hold still · matching your face', 8000, 2);
+        setPoseHint('center');
+        const centered = await waitForPose('center', 'Hold still · matching your face', 7000, 2);
 
         setStep(3);
         setState('Face verified · matching employee profile…');
@@ -489,6 +518,7 @@
           hideResult();
           setProgress(65);
           setStep(1);
+          setPoseHint('center');
           setState('Ready · Position your face inside the frame', 'ok');
         }, 3800);
       } catch (e) {
