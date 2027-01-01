@@ -39,6 +39,7 @@
       <a href="/employees/new" class="btn-primary inline-flex items-center gap-2 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm"><i class="fa-solid fa-user-plus"></i> Add employee</a>
     </div>
 
+    <div id="createdNotice" class="hidden mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"><i class="fa-solid fa-circle-check mr-2"></i>Employee added successfully. Their profile is ready for attendance tracking.</div>
     <section class="grid sm:grid-cols-3 gap-4 mb-6">
       <div class="bg-white border border-slate-200 rounded-2xl p-5">
         <p class="text-xs text-slate-500">Total employees</p>
@@ -177,6 +178,10 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   document.getElementById('menuBtn')?.addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+  if (new URLSearchParams(window.location.search).get('created') === '1') {
+    document.getElementById('createdNotice')?.classList.remove('hidden');
+    window.history.replaceState({}, '', '/employees');
+  }
 
   document.getElementById('search').addEventListener('input', (e) => {
     const q = e.target.value.toLowerCase();
