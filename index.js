@@ -426,9 +426,10 @@ app.post('/api/employees', async (req, res) => {
 // Face matching utility — compares a live descriptor against all enrolled employees
 app.post('/api/attendance/match', async (req, res) => {
   if (!req.isAuthenticated()) return res.status(401).json({ error: 'Please sign in again.' });
-  const { descriptor, threshold = 0.6 } = req.body || {};
-  if (!Array.isArray(descriptor) || descriptor.length !== 128) {
-    return res.status(400).json({ error: 'A 128-d face descriptor is required.' });
+  const { descriptor } = req.body || {};
+  const threshold = 0.6;
+  if (!Array.isArray(descriptor) || descriptor.length !== 128 || !descriptor.every(Number.isFinite)) {
+    return res.status(400).json({ error: 'A valid 128-value face descriptor is required.' });
   }
   try {
     const token = await getLiveGoogleToken(req);
@@ -449,7 +450,7 @@ app.post('/api/attendance/match', async (req, res) => {
         let d = null; try { d = JSON.parse(descriptorJson); } catch (_) { }
         const descriptors = Array.isArray(d?.[0]) ? d : (Array.isArray(d) ? [d] : []);
         return { employeeId, name, email, department, imageId, descriptors };
-      }).filter((e) => e.descriptors.length && e.descriptors.every((sample) => Array.isArray(sample) && sample.length === 128));
+      }).filter((e) => e.descriptors.length && e.descriptors.every((sample) => Array.isArray(sample) && sample.length === 128 && sample.every(Number.isFinite)));
       faceMatchCache.set(String(req.user.id), { employees, time: Date.now() });
     }
 
