@@ -202,6 +202,9 @@ app.get('/employees', async (req, res, next) => {
     res.render('employees', { user: req.user, employees });
   } catch (error) { next(error); }
 });
+app.get('/employees/new', (req, res) => req.isAuthenticated()
+  ? res.render('employee-new', { user: req.user })
+  : res.redirect('/login'));
 
 app.get('/api/drive-image/:fileId', async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
