@@ -3,14 +3,7 @@
   const errorBox = document.getElementById('dashboardError');
   const errorText = document.getElementById('dashboardErrorText');
   const retryButton = document.getElementById('dashboardRetry');
-  const sidebar = document.getElementById('sidebar');
-
-  document.getElementById('menuBtn')?.addEventListener('click', () => sidebar?.classList.toggle('open'));
-  document.addEventListener('click', (event) => {
-    if (window.innerWidth <= 1024 && sidebar?.classList.contains('open') &&
-        !sidebar.contains(event.target) && !event.target.closest('#menuBtn')) sidebar.classList.remove('open');
-  });
-
+  // Responsive navigation is handled once by the shared sidebar partial.\n
   const setText = (id, value) => {
     const node = document.getElementById(id);
     if (node) { node.classList.remove('skeleton'); node.textContent = String(value ?? 0); }
