@@ -80,18 +80,21 @@
         if(current!==run){stopCamera();return}video.srcObject=camera;await video.play();
         await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.onloadeddata=resolve});
         const sequence=[{pose:'center',label:'Look straight at the camera'},{pose:'left',label:'Slowly turn your head slightly LEFT'},{pose:'right',label:'Now slowly turn your head slightly RIGHT'}];
+        let firstTurnPose=null;
         for(let i=0;i<sequence.length;i++){
           const step=sequence[i];setStep(step.pose);setStatus(step.label+' · '+(i+1)+' of 3','blue');let stable=0,sample=null;const deadline=Date.now()+22000;
           while(Date.now()<deadline&&stable<2){
             if(current!==run)return;
             try{
               const candidate=await AttendlyFace.getFaceSampleFromVideo(video);
-              if(candidate.score>=0.55&&candidate.pose===step.pose){stable++;sample=candidate}
+              const poseAccepted=step.pose==='center'?candidate.pose==='center':step.pose==='left'?candidate.pose!=='center':candidate.pose!=='center'&&candidate.pose!==firstTurnPose;
+              if(candidate.score>=0.55&&poseAccepted){stable++;sample=candidate}
               else{stable=0;const hint=candidate.score<0.55?'Face is unclear — improve lighting and face the camera.':step.pose==='center'?'Keep your face centered and hold still.':'Turn a little further '+(step.pose==='left'?'to your LEFT.':'to your RIGHT.');setStatus(hint,'blue')}
             }catch(error){stable=0;setStatus(error.message||'Keep your face visible inside the guide.','amber')}
             await wait(180);
           }
           if(stable<2||!sample)throw new Error('We could not capture the '+step.pose+' angle. Keep your face in the frame and follow the direction slowly.');
+          if(step.pose==='left')firstTurnPose=sample.pose;
           faceDescriptors.push(sample.descriptor);progress.style.width=((i+1)/3*100)+'%';document.querySelector('[data-face-step="'+step.pose+'"]').classList.add('done');
           if(step.pose==='center'){canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);faceImage=canvas.toDataURL('image/jpeg',0.88)}
         }
