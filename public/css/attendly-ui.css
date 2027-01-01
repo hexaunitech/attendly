@@ -40,3 +40,27 @@ table tbody tr:hover{background:#fafbff}
 #menuBtn:hover{background:#f1f5f9;color:#1e40af}
 #menuBtn:focus-visible,.sidebar-overlay:focus-visible{outline:3px solid rgba(59,130,246,.55);outline-offset:2px}
 @media(min-width:1025px){.sidebar{transform:translateX(0)!important}.sidebar-overlay{display:none!important}}
+
+/* Desktop sidebar compact mode */
+@media(min-width:1025px){
+  .sidebar{width:16rem;transition:width .24s ease,padding .24s ease!important}
+  body.sidebar-collapsed .sidebar{width:4.75rem!important;padding-left:.75rem!important;padding-right:.75rem!important}
+  body.sidebar-collapsed main{margin-left:4.75rem!important}
+  body.sidebar-collapsed .sidebar>a:first-child{justify-content:center;margin-bottom:2rem}
+  body.sidebar-collapsed .sidebar .brand,
+  body.sidebar-collapsed .sidebar .sidebar-label,
+  body.sidebar-collapsed .sidebar>p,
+  body.sidebar-collapsed .sidebar .ml-auto,
+  body.sidebar-collapsed .sidebar .mt-auto>div>div.flex-1{display:none!important}
+  body.sidebar-collapsed .sidebar nav a,
+  body.sidebar-collapsed .sidebar>a:not(:first-child),
+  body.sidebar-collapsed .sidebar nav [aria-disabled="true"]{justify-content:center;gap:0;padding-left:.5rem!important;padding-right:.5rem!important}
+  body.sidebar-collapsed .sidebar nav a>span:first-child,
+  body.sidebar-collapsed .sidebar>a:not(:first-child)>span:first-child{margin:0!important}
+  body.sidebar-collapsed .sidebar .mt-auto>div{justify-content:center;gap:0}
+  body.sidebar-collapsed .sidebar .mt-auto form{display:none}
+  body.sidebar-collapsed .sidebar .mt-auto img,
+  body.sidebar-collapsed .sidebar .mt-auto>div>div.rounded-full{margin:0 auto}
+  body.sidebar-collapsed .sidebar .nav-active{box-shadow:inset 3px 0 #4f46e5}
+}
+@media(max-width:1024px){#menuBtn{display:inline-flex!important}}
