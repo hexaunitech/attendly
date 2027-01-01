@@ -244,7 +244,7 @@
         Attendance records
       </a>
       <div class="hidden sm:flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
-        <span class="w-7 h-7 rounded-lg flex items-center justify-center text-white" style="background: linear-gradient(135deg,#2563eb,#4f46e5);"><svg viewBox="0 0 32 32" class="w-5 h-5" fill="none" aria-hidden="true"><path d="M6 24 13.5 7.5 21 24M9.2 17h8.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="m19.2 21.2 2.3 2.3 4.8-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="w-7 h-7 rounded-lg flex items-center justify-center text-white" style="background: linear-gradient(135deg,#2563eb,#4f46e5);"><%- include("partials/brand-mark", { logoSize: "w-5 h-5" }) %></span>
         <span class="font-bold text-[13px] text-white">Attendly <span class="text-slate-400 font-medium">· Face check-in</span></span>
       </div>
       <form action="/logout" method="post">
