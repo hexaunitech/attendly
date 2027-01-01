@@ -73,6 +73,33 @@
     menuButton.setAttribute('aria-expanded', 'false');
     menuButton.setAttribute('aria-label', 'Open navigation menu');
 
+    const desktopQuery = window.matchMedia('(min-width: 1025px)');
+    const collapsedKey = 'attendly.sidebar.collapsed';
+    const readCollapsed = () => { try { return localStorage.getItem(collapsedKey) === 'true'; } catch (_) { return false; } };
+    const saveCollapsed = value => { try { localStorage.setItem(collapsedKey, String(value)); } catch (_) {} };
+    const applyDesktopState = () => {
+      const collapsed = desktopQuery.matches && readCollapsed();
+      document.body.classList.toggle('sidebar-collapsed', collapsed);
+      menuButton.setAttribute('aria-expanded', String(!collapsed));
+      menuButton.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      menuButton.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+      const icon = menuButton.querySelector('svg');
+      if (icon) icon.innerHTML = collapsed
+        ? '<path d="m9 18 6-6-6-6"/><path d="M4 4v16"/>'
+        : '<path d="m15 18-6-6 6-6"/><path d="M20 4v16"/>';
+    };
+    sidebar.querySelectorAll('a, [aria-disabled="true"]').forEach(item => {
+      Array.from(item.childNodes).forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+          const label = document.createElement('span');
+          label.className = 'sidebar-label';
+          label.textContent = node.textContent.trim();
+          item.replaceChild(label, node);
+        }
+      });
+    });
+    applyDesktopState();
+
     const overlay = document.createElement('button');
     overlay.type = 'button';
     overlay.className = 'sidebar-overlay';
@@ -96,6 +123,12 @@
     };
 
     menuButton.addEventListener('click', () => {
+      if (desktopQuery.matches) {
+        const next = !document.body.classList.contains('sidebar-collapsed');
+        saveCollapsed(next);
+        applyDesktopState();
+        return;
+      }
       sidebar.classList.contains('is-open') ? closeMenu() : openMenu();
     });
     overlay.addEventListener('click', closeMenu);
@@ -105,6 +138,7 @@
     sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
     window.addEventListener('resize', () => {
       if (window.innerWidth > 1024) closeMenu();
+      applyDesktopState();
     });
   };
   if (document.readyState === 'loading') {
