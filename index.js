@@ -156,44 +156,53 @@ app.get('/login', (req, res) => req.isAuthenticated() ? res.redirect('/') : res.
 app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email', 'https://www.googleapis.com/auth/drive.file'], accessType: 'offline', prompt: 'consent' }));
 app.get('/auth/google/callback', passport.authenticate('google', { failureRedirect: '/login' }), (_req, res) => res.redirect('/'));
 app.post('/logout', (req, res, next) => req.logout((error) => error ? next(error) : req.session.destroy(() => res.redirect('/login'))));
-app.get('/', async (req, res, next) => {
+function buildDashboardData(employees, attendanceEvents) {
+  const today = getAppDate();
+  const todayEvents = attendanceEvents.filter((row) => row[0] === today);
+  const latestByEmployee = new Map();
+  for (const row of attendanceEvents) {
+    if (row[1]) latestByEmployee.set(row[1], row);
+  }
+  const checkedInToday = [...latestByEmployee.values()].filter((row) => row[0] === today && String(row[3] || '').trim().toLowerCase() === 'sign in').length;
+  const weekly = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(Date.now() - (6 - index) * 86400000);
+    const date = getAppDate(day);
+    return {
+      date,
+      label: day.toLocaleDateString('en', { weekday: 'short', timeZone: APP_TIME_ZONE }),
+      count: attendanceEvents.filter((row) => row[0] === date && String(row[3] || '').trim().toLowerCase() === 'sign in').length,
+    };
+  });
+  const recentActivity = [...attendanceEvents]
+    .filter((row) => row[4])
+    .sort((a, b) => new Date(b[4]).getTime() - new Date(a[4]).getTime())
+    .slice(0, 8)
+    .map(([date, employeeId, name, status, matchedAt]) => ({ date, employeeId, name, status, matchedAt }));
+  return {
+    employeeCount: employees.length,
+    faceEnrolled: employees.filter((employee) => employee.descriptor).length,
+    checkedInToday,
+    todayEvents: todayEvents.length,
+    weekly,
+    recentActivity,
+    today,
+  };
+}
+
+app.get('/', (req, res) => {
   if (!req.isAuthenticated()) return res.redirect('/login');
+  res.render('dashboard', { user: req.user });
+});
+
+app.get('/api/dashboard-data', async (req, res) => {
+  if (!req.isAuthenticated()) return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
   try {
     const { employees, attendanceEvents } = await getWorkspaceData(req);
-    const today = getAppDate();
-    const todayEvents = attendanceEvents.filter((row) => row[0] === today);
-    const latestByEmployee = new Map();
-    for (const row of attendanceEvents) {
-      if (row[1]) latestByEmployee.set(row[1], row);
-    }
-    const checkedInToday = [...latestByEmployee.values()].filter((row) => row[0] === today && String(row[3] || '').trim().toLowerCase() === 'sign in').length;
-    const weekly = Array.from({ length: 7 }, (_, index) => {
-      const day = new Date(Date.now() - (6 - index) * 86400000);
-      const date = getAppDate(day);
-      return {
-        date,
-        label: day.toLocaleDateString('en', { weekday: 'short', timeZone: APP_TIME_ZONE }),
-        count: attendanceEvents.filter((row) => row[0] === date && String(row[3] || '').trim().toLowerCase() === 'sign in').length,
-      };
-    });
-    const recentActivity = [...attendanceEvents]
-      .filter((row) => row[4])
-      .sort((a, b) => new Date(b[4]).getTime() - new Date(a[4]).getTime())
-      .slice(0, 8)
-      .map(([date, employeeId, name, status, matchedAt]) => ({ date, employeeId, name, status, matchedAt }));
-    res.render('dashboard', {
-      user: req.user,
-      dashboardData: {
-        employeeCount: employees.length,
-        faceEnrolled: employees.filter((employee) => employee.descriptor).length,
-        checkedInToday,
-        todayEvents: todayEvents.length,
-        weekly,
-        recentActivity,
-        today,
-      },
-    });
-  } catch (error) { next(error); }
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: buildDashboardData(employees, attendanceEvents) });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Could not load dashboard data.' });
+  }
 });
 app.get('/employees', async (req, res, next) => {
   if (!req.isAuthenticated()) return res.redirect('/login');
