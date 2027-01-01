@@ -222,6 +222,7 @@
     const visibleChecks = [...employeeBody.querySelectorAll('tr[data-employee-id]:not([hidden]) .employee-select')];
     const checked = visibleChecks.filter(input => input.checked).length;
     document.getElementById('selectedEmployeeCount').textContent = selectedEmployees.size + ' selected';
+    document.getElementById('exportEmployees').innerHTML = selectedEmployees.size ? '<i class="fa-solid fa-file-arrow-down"></i> Export selected ('+selectedEmployees.size+')' : '<i class="fa-solid fa-file-arrow-down"></i> Export CSV';
     document.getElementById('bulkDeleteEmployees').disabled = selectedEmployees.size === 0;
     document.getElementById('selectAllEmployees').checked = visibleChecks.length > 0 && checked === visibleChecks.length;
     document.getElementById('selectAllEmployees').indeterminate = checked > 0 && checked < visibleChecks.length;
@@ -274,7 +275,7 @@
     syncSelection();
   });
   document.getElementById('exportEmployees').addEventListener('click', () => {
-    const rows=[...employeeBody.querySelectorAll('tr[data-employee-id]')].filter(row=>!row.hidden).map(employeeData);
+    const rows=[...employeeBody.querySelectorAll('tr[data-employee-id]')].filter(row=>selectedEmployees.size ? selectedEmployees.has(row.dataset.employeeId) : !row.hidden).map(employeeData);
     const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
     const csv=[['Employee ID','Name','Email','Department','Face enrollment'],...rows.map(row=>[row.id,row.name,row.email,row.department,row.enrolled?'Enrolled':'Needs enrollment'])].map(row=>row.map(quote).join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
@@ -541,12 +542,14 @@
           row.children[0].querySelector('b').textContent = result.name;
           row.children[1].textContent = result.department;
           row.children[2].textContent = result.email;
+          const editButton = row.querySelector('[data-edit]');
+          if (editButton) { editButton.dataset.name = result.name; editButton.dataset.email = result.email; editButton.dataset.department = result.department; }
           if (result.imageUrl) {
             let img = row.children[0].querySelector('img');
             if (!img) {
               const span = row.children[0].querySelector('span');
               img = document.createElement('img');
-              img.className = 'w-9 h-9 rounded-full object-cover';
+              img.className = 'w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm';
               if (span) span.replaceWith(img);
             }
             img.src = result.imageUrl;
@@ -563,7 +566,8 @@
         tr.innerHTML = `
           <td class="p-4">
             <div class="flex items-center gap-3">
-              ${result.imageUrl ? `<img src="${esc(result.imageUrl)}" alt="" class="w-9 h-9 rounded-full object-cover">` : `<span class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">${esc(result.name.slice(0,2).toUpperCase())}</span>`}
+              <input type="checkbox" class="employee-select rounded border-slate-300 text-blue-600 focus:ring-blue-500" aria-label="Select ${esc(result.name)}" value="${esc(result.employeeId)}">
+              ${result.imageUrl ? `<img src="${esc(result.imageUrl)}" alt="" class="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm">` : `<span class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 flex items-center justify-center text-xs font-bold ring-2 ring-white shadow-sm">${esc(result.name.slice(0,2).toUpperCase())}</span>`}
               <div>
                 <b class="block text-sm text-slate-700">${esc(result.name)}</b>
                 <small class="text-slate-400">${esc(result.employeeId)}</small>
@@ -574,7 +578,8 @@
           <td class="text-sm text-slate-500">${esc(result.email)}</td>
           <td><span class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Enrolled</span></td>
           <td class="text-xs text-emerald-700">Active</td>
-          <td class="whitespace-nowrap">
+          <td class="whitespace-nowrap text-right pr-5">
+            <button type="button" data-view="${esc(result.employeeId)}" class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition" aria-label="View ${esc(result.name)}" title="View details"><i class="fa-regular fa-eye text-xs"></i></button>
             <button type="button" data-edit="${esc(result.employeeId)}" data-name="${esc(result.name)}" data-email="${esc(result.email)}" data-department="${esc(result.department)}" class="text-blue-600 text-xs font-semibold mr-3">Edit</button>
             <button type="button" data-delete="${esc(result.employeeId)}" class="text-rose-600 text-xs font-semibold">Delete</button>
           </td>`;
@@ -582,6 +587,7 @@
       }
 
       updateEmployeeStats();
+      syncSelection();
       await closeModal();
       e.target.reset();
       faceImage = '';
