@@ -61,10 +61,20 @@
           <h2 class="font-bold text-slate-800">All employees</h2>
           <p class="text-xs text-slate-400 mt-1">Employee profiles and face enrollment</p>
         </div>
-        <input id="search" class="w-full sm:w-72 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm outline-none focus:bg-white focus:border-blue-400" placeholder="Search employees...">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 w-full xl:w-auto">
+          <label class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i><input id="search" class="w-full sm:w-60 pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm outline-none focus:bg-white focus:border-blue-400" placeholder="Search name, ID, email..."></label>
+          <select id="departmentFilter" aria-label="Filter by department" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600"><option value="">All departments</option><% [...new Set(employees.map(e => e.department).filter(Boolean))].sort().forEach(department => { %><option value="<%= department %>"><%= department %></option><% }) %></select>
+          <select id="faceFilter" aria-label="Filter by face enrollment" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600"><option value="all">All face profiles</option><option value="enrolled">Face enrolled</option><option value="pending">Needs enrollment</option></select>
+          <select id="sortEmployees" aria-label="Sort employees" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600"><option value="newest">Recently added</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="department">Department</option></select>
+        </div>
       </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3 bg-slate-50/70 border-b border-slate-100">
+        <div class="flex items-center gap-3"><label class="inline-flex items-center gap-2 text-xs text-slate-500"><input id="selectAllEmployees" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500"> Select all</label><span id="selectedEmployeeCount" class="text-xs text-slate-400">0 selected</span></div>
+        <div class="flex items-center gap-2"><button id="exportEmployees" type="button" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"><i class="fa-solid fa-file-arrow-down"></i> Export CSV</button><button id="bulkDeleteEmployees" type="button" disabled class="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-rose-50"><i class="fa-regular fa-trash-can"></i> Delete selected</button></div>
+      </div>
+      <div class="flex items-center justify-between px-5 sm:px-6 py-2.5 border-b border-slate-100"><p class="text-xs text-slate-500"><span id="visibleEmployeeCount" class="font-semibold text-slate-700"><%= employees.length %></span> of <%= employees.length %> employees</p><button id="clearEmployeeFilters" type="button" class="text-xs font-semibold text-blue-600 hover:text-blue-800">Clear filters</button></div>
       <div class="overflow-x-auto">
-        <table class="employee-table w-full text-left min-w-[760px]">
+        <table class="employee-table w-full text-left min-w-[850px]">
           <thead class="bg-slate-50 text-[10px] tracking-wider text-slate-400">
             <tr>
               <th class="p-4">EMPLOYEE</th>
@@ -80,6 +90,7 @@
               <tr data-employee-id="<%= employee.id %>" class="group hover:bg-slate-50/80 transition-colors">
                 <td class="p-4">
                   <div class="flex items-center gap-3">
+                    <input type="checkbox" class="employee-select rounded border-slate-300 text-blue-600 focus:ring-blue-500" aria-label="Select <%= employee.name %>" value="<%= employee.id %>">
                     <% if (employee.imageUrl) { %>
                       <img src="<%= employee.imageUrl.startsWith('http') ? '/api/drive-image/' + (employee.imageUrl.match(/[-\w]{25,}/)?.[0] || employee.imageUrl) : '/api/drive-image/' + employee.imageUrl %>" alt="" class="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm">
                     <% } else { %>
@@ -102,6 +113,7 @@
                 </td>
                 <td class="text-xs text-emerald-700">Active</td>
                 <td class="whitespace-nowrap">
+                  <button type="button" data-view="<%= employee.id %>" class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition" aria-label="View <%= employee.name %>" title="View details"><i class="fa-regular fa-eye text-xs"></i></button>
                   <button type="button" data-edit="<%= employee.id %>" data-name="<%= employee.name %>" data-email="<%= employee.email %>" data-department="<%= employee.department %>" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 transition"><i class="fa-solid fa-pen text-[10px]"></i> Edit</button>
                   <button type="button" data-delete="<%= employee.id %>" class="ml-1 inline-grid place-items-center w-8 h-8 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"><i class="fa-regular fa-trash-can text-xs"></i></button>
                 </td>
@@ -119,6 +131,23 @@
     <%- include("partials/footer") %>
   </div>
 </main>
+
+<!-- Employee quick profile -->
+<div id="employeeDetailModal" class="hidden fixed inset-0 z-[75] bg-slate-950/50 backdrop-blur-sm p-4 items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="employeeDetailTitle">
+  <section class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+    <div class="h-24 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600"></div>
+    <div class="px-6 pb-6">
+      <div class="-mt-11 flex items-end justify-between"><div id="detailAvatar" class="grid place-items-center w-20 h-20 rounded-2xl border-4 border-white bg-blue-100 text-blue-700 text-xl font-extrabold shadow-sm">EM</div><button id="closeEmployeeDetail" type="button" aria-label="Close details" class="mb-2 w-9 h-9 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200"><i class="fa-solid fa-xmark"></i></button></div>
+      <h2 id="employeeDetailTitle" class="mt-3 text-xl font-extrabold text-slate-900">Employee profile</h2><p id="detailEmployeeId" class="text-xs text-slate-400 mt-1"></p>
+      <div class="grid grid-cols-2 gap-3 mt-5">
+        <div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Department</p><p id="detailDepartment" class="text-sm font-semibold text-slate-700 mt-1 break-words">—</p></div>
+        <div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Face profile</p><p id="detailFaceStatus" class="text-sm font-semibold mt-1">—</p></div>
+      </div>
+      <div class="mt-3 rounded-xl border border-slate-100 p-3"><p class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Email address</p><p id="detailEmail" class="text-sm text-slate-700 mt-1 break-all">—</p></div>
+      <button id="detailEditEmployee" type="button" class="btn-primary mt-5 w-full rounded-xl px-4 py-3 text-sm font-semibold text-white"><i class="fa-solid fa-pen mr-2"></i>Edit employee</button>
+    </div>
+  </section>
+</div>
 
 <!-- Employee modal -->
 <div id="employeeModal" class="hidden fixed inset-0 z-[70] bg-slate-900/50 p-4 items-center justify-center">
@@ -183,12 +212,106 @@
     window.history.replaceState({}, '', '/employees');
   }
 
-  document.getElementById('search').addEventListener('input', (e) => {
-    const q = e.target.value.toLowerCase();
-    document.querySelectorAll('#employeeRows tr').forEach((r) => {
-      r.hidden = !r.innerText.toLowerCase().includes(q);
+  const employeeBody = document.getElementById('employeeRows');
+  const selectedEmployees = new Set();
+  let currentDetailId = null;
+  function employeeData(row) {
+    return { id: row.dataset.employeeId, name: row.querySelector('b')?.textContent.trim() || '', email: row.children[2]?.textContent.trim() || '', department: row.children[1]?.textContent.trim() || '', enrolled: row.children[3]?.textContent.toLowerCase().includes('enrolled'), image: row.querySelector('img')?.src || '' };
+  }
+  function syncSelection() {
+    const visibleChecks = [...employeeBody.querySelectorAll('tr[data-employee-id]:not([hidden]) .employee-select')];
+    const checked = visibleChecks.filter(input => input.checked).length;
+    document.getElementById('selectedEmployeeCount').textContent = selectedEmployees.size + ' selected';
+    document.getElementById('bulkDeleteEmployees').disabled = selectedEmployees.size === 0;
+    document.getElementById('selectAllEmployees').checked = visibleChecks.length > 0 && checked === visibleChecks.length;
+    document.getElementById('selectAllEmployees').indeterminate = checked > 0 && checked < visibleChecks.length;
+  }
+  function applyEmployeeFilters() {
+    const q = document.getElementById('search').value.trim().toLowerCase();
+    const department = document.getElementById('departmentFilter').value;
+    const face = document.getElementById('faceFilter').value;
+    const rows = [...employeeBody.querySelectorAll('tr[data-employee-id]')];
+    rows.forEach(row => {
+      const data = employeeData(row);
+      const matches = (!q || [data.name,data.id,data.email,data.department].join(' ').toLowerCase().includes(q)) &&
+        (!department || data.department === department) &&
+        (face === 'all' || (face === 'enrolled' ? data.enrolled : !data.enrolled));
+      row.hidden = !matches;
     });
+    document.getElementById('visibleEmployeeCount').textContent = rows.filter(row => !row.hidden).length;
+    syncSelection();
+  }
+  ['search','departmentFilter','faceFilter'].forEach(id => document.getElementById(id).addEventListener(id === 'search' ? 'input' : 'change', applyEmployeeFilters));
+  document.getElementById('sortEmployees').addEventListener('change', (event) => {
+    const rows = [...employeeBody.querySelectorAll('tr[data-employee-id]')];
+    const mode = event.target.value;
+    rows.sort((a,b) => {
+      const A=employeeData(a), B=employeeData(b);
+      if(mode==='name-asc') return A.name.localeCompare(B.name);
+      if(mode==='name-desc') return B.name.localeCompare(A.name);
+      if(mode==='department') return A.department.localeCompare(B.department) || A.name.localeCompare(B.name);
+      return 0;
+    }).forEach(row => employeeBody.appendChild(row));
+    applyEmployeeFilters();
   });
+  document.getElementById('clearEmployeeFilters').addEventListener('click', () => {
+    document.getElementById('search').value='';
+    document.getElementById('departmentFilter').value='';
+    document.getElementById('faceFilter').value='all';
+    document.getElementById('sortEmployees').value='newest';
+    applyEmployeeFilters();
+  });
+  employeeBody.addEventListener('change', event => {
+    if(!event.target.matches('.employee-select')) return;
+    if(event.target.checked) selectedEmployees.add(event.target.value); else selectedEmployees.delete(event.target.value);
+    syncSelection();
+  });
+  document.getElementById('selectAllEmployees').addEventListener('change', event => {
+    employeeBody.querySelectorAll('tr[data-employee-id]:not([hidden]) .employee-select').forEach(input => {
+      input.checked=event.target.checked;
+      if(event.target.checked) selectedEmployees.add(input.value); else selectedEmployees.delete(input.value);
+    });
+    syncSelection();
+  });
+  document.getElementById('exportEmployees').addEventListener('click', () => {
+    const rows=[...employeeBody.querySelectorAll('tr[data-employee-id]')].filter(row=>!row.hidden).map(employeeData);
+    const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
+    const csv=[['Employee ID','Name','Email','Department','Face enrollment'],...rows.map(row=>[row.id,row.name,row.email,row.department,row.enrolled?'Enrolled':'Needs enrollment'])].map(row=>row.map(quote).join(',')).join('\r\n');
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
+    const link=document.createElement('a');link.href=url;link.download='attendly-employees.csv';link.click();URL.revokeObjectURL(url);
+  });
+  document.getElementById('bulkDeleteEmployees').addEventListener('click', async () => {
+    const ids=[...selectedEmployees];
+    if(!ids.length || !confirm('Delete '+ids.length+' selected employee(s)? This also removes their saved face images.')) return;
+    const button=document.getElementById('bulkDeleteEmployees');button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Deleting…';
+    const failures=[];
+    for(const id of ids){
+      try{const response=await fetch('/api/employees/'+encodeURIComponent(id),{method:'DELETE'});const result=await response.json();if(!response.ok)throw new Error(result.error||'Delete failed');employeeBody.querySelector('tr[data-employee-id="'+CSS.escape(id)+'"]')?.remove();selectedEmployees.delete(id);}
+      catch(error){failures.push(id+': '+error.message);}
+    }
+    updateEmployeeStats();applyEmployeeFilters();
+    button.innerHTML='<i class="fa-regular fa-trash-can"></i> Delete selected';
+    if(failures.length) alert('Some employees could not be deleted:\\n'+failures.join('\\n')); else document.getElementById('createdNotice').classList.add('hidden');
+  });
+  function openEmployeeDetails(id) {
+    const row=employeeBody.querySelector('tr[data-employee-id="'+CSS.escape(id)+'"]');if(!row)return;
+    const data=employeeData(row);currentDetailId=id;
+    document.getElementById('employeeDetailTitle').textContent=data.name;
+    document.getElementById('detailEmployeeId').textContent=data.id;
+    document.getElementById('detailDepartment').textContent=data.department||'Not set';
+    document.getElementById('detailEmail').textContent=data.email||'Not set';
+    const face=document.getElementById('detailFaceStatus');face.textContent=data.enrolled?'Enrolled':'Needs enrollment';face.className='text-sm font-semibold mt-1 '+(data.enrolled?'text-emerald-700':'text-amber-700');
+    const avatar=document.getElementById('detailAvatar');
+    if(data.image){avatar.innerHTML='<img src="'+esc(data.image)+'" alt="" class="w-full h-full object-cover rounded-xl">';}else{avatar.textContent=data.name.slice(0,2).toUpperCase();}
+    const detail=document.getElementById('employeeDetailModal');detail.classList.remove('hidden');detail.classList.add('flex');
+  }
+  function closeEmployeeDetails(){const detail=document.getElementById('employeeDetailModal');detail.classList.add('hidden');detail.classList.remove('flex');}
+  document.getElementById('closeEmployeeDetail').addEventListener('click',closeEmployeeDetails);
+  document.getElementById('employeeDetailModal').addEventListener('click',event=>{if(event.target.id==='employeeDetailModal')closeEmployeeDetails();});
+  document.getElementById('detailEditEmployee').addEventListener('click',()=>{const button=employeeBody.querySelector('[data-edit="'+CSS.escape(currentDetailId)+'"]');closeEmployeeDetails();button?.click();});
+  employeeBody.addEventListener('click',event=>{const view=event.target.closest('[data-view]');if(view)openEmployeeDetails(view.dataset.view);});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEmployeeDetails();});
+
 
   // ----- Face enrollment state -----
   const modal = document.getElementById('employeeModal');
@@ -209,6 +332,8 @@
     document.getElementById('totalEmployeeCount').textContent = employeeRows.length;
     document.getElementById('faceEnrolledCount').textContent = enrolled;
     document.getElementById('needsEnrollmentCount').textContent = employeeRows.length - enrolled;
+    const visible = document.getElementById('visibleEmployeeCount'); if (visible) visible.textContent = employeeRows.length;
+    if (typeof applyEmployeeFilters === 'function') applyEmployeeFilters();
   }
 
   function setFaceStatus(message, badge, color = 'amber') {
